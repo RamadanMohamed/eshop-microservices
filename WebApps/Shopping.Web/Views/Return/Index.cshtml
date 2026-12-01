@@ -1,0 +1,75 @@
+@model IEnumerable<ReturnRequestModel>
+@{
+    ViewData["Title"] = "Returns";
+
+    string Badge(ReturnStatus status) => status switch
+    {
+        ReturnStatus.Requested => "badge-gray",
+        ReturnStatus.Approved => "badge-brand",
+        ReturnStatus.Completed => "badge-green",
+        ReturnStatus.Rejected => "badge-red",
+        _ => "badge-gray"
+    };
+
+    string Next(ReturnStatus status) => status switch
+    {
+        ReturnStatus.Requested => "We're reviewing your request.",
+        ReturnStatus.Approved => "Approved: please send the items back.",
+        ReturnStatus.Completed => "Received and refunded.",
+        _ => string.Empty
+    };
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">Returns</span>
+    </nav>
+
+    <div class="mb-8">
+        <h1 class="page-title">Your returns</h1>
+        <p class="page-subtitle">Return items within 30 days of delivery from the Orders page.</p>
+    </div>
+
+    @if (TempData["ReturnMessage"] is string message) { <div class="alert alert-success"><icon name="check-circle" class="size-5" /> @message</div> }
+
+    @if (!Model.Any())
+    {
+        <div class="rounded-3xl border border-dashed border-zinc-300 bg-white px-6 py-20 text-center">
+            <icon name="return" class="mx-auto size-12 text-zinc-300" />
+            <h2 class="mt-4 text-lg font-semibold">No returns yet</h2>
+            <p class="mt-1 text-sm text-zinc-500">You can return items from a delivered order.</p>
+            <a asp-controller="Order" asp-action="Index" class="btn btn-secondary mt-6">Go to orders</a>
+        </div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr><th>Requested</th><th>Order</th><th>Items</th><th>Reason</th><th>Status</th><th class="num">Refund</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var request in Model)
+                    {
+                        <tr>
+                            <td class="whitespace-nowrap">@request.RequestedAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                            <td><a class="link" asp-controller="Order" asp-action="Detail" asp-route-id="@request.OrderId">#@request.OrderId.ToString()[..8].ToUpperInvariant()</a></td>
+                            <td>@request.Items.Sum(i => i.Quantity)</td>
+                            <td class="max-w-xs">@request.Reason</td>
+                            <td>
+                                <span class="badge @Badge(request.Status)">@request.Status</span>
+                                <p class="mt-1 text-xs text-zinc-500">@Next(request.Status)</p>
+                                @if (request.Status == ReturnStatus.Rejected && !string.IsNullOrEmpty(request.RejectionReason))
+                                {
+                                    <p class="mt-1 text-xs text-zinc-500">@request.RejectionReason</p>
+                                }
+                            </td>
+                            <td class="num font-medium">$@request.RefundAmount.ToString("0.00")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

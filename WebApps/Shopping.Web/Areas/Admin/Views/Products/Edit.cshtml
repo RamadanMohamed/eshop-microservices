@@ -1,0 +1,92 @@
+@model ProductFormModel
+@inject ICategoryMenu CategoryMenu
+@{
+    var departments = await CategoryMenu.GetDepartments();
+    ViewData["Title"] = Model.Id is null ? "New product" : "Edit product";
+    var product = ViewBag.Product as ProductModel;
+}
+
+<div class="page">
+    <partial name="_AdminNav" />
+
+    <div class="grid gap-8 lg:grid-cols-[1fr_24rem] lg:items-start">
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">@(Model.Id is null ? "Product details" : Model.Name)</h2></div>
+            <form asp-action="Save" method="post" class="card-body space-y-5">
+                <input type="hidden" name="Id" value="@Model.Id" />
+                <div><label for="Name" class="label">Name</label><input id="Name" name="Name" value="@Model.Name" class="input" required maxlength="150" /></div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div><label for="Brand" class="label">Brand</label><input id="Brand" name="Brand" value="@Model.Brand" class="input" maxlength="100" /></div>
+                    <div>
+                        <label for="Categories" class="label">Categories</label>
+                        <input id="Categories" name="Categories" value="@Model.Categories" class="input" required list="known-categories" autocomplete="off" />
+                        <datalist id="known-categories">
+                            @foreach (var d in departments)
+                            {
+                                foreach (var c in d.Categories) { <option value="@c.Name">@d.Name</option> }
+                            }
+                        </datalist>
+                        <p class="hint">Comma separated. The department is set from the category (unknown ones go to "Other").</p>
+                    </div>
+                </div>
+                <div><label for="Description" class="label">Description</label><textarea id="Description" name="Description" class="textarea" rows="5">@Model.Description</textarea></div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div><label for="Price" class="label">List price ($)</label><input id="Price" name="Price" type="number" step="0.01" min="0.01" value="@Model.Price" class="input" required /></div>
+                    <div><label for="ImageFile" class="label">Image file</label><input id="ImageFile" name="ImageFile" value="@Model.ImageFile" class="input" required /><p class="hint">A file name under images/product, or an image URL</p></div>
+                </div>
+                <label class="flex items-center gap-2 text-sm text-zinc-700">
+                    <input type="checkbox" class="checkbox" id="IsActive" name="IsActive" value="true" checked="@Model.IsActive"> Visible in the shop
+                </label>
+                <div class="flex gap-3 border-t border-zinc-200 pt-5">
+                    <button class="btn btn-primary" type="submit">Save product</button>
+                    <a asp-action="Index" class="btn btn-ghost">Back</a>
+                </div>
+            </form>
+        </section>
+
+        @if (product is not null)
+        {
+            <div class="space-y-6">
+                <section class="card">
+                    <div class="card-header"><h2 class="card-title flex items-center gap-2"><icon name="tag" class="size-5 text-zinc-400" /> Sale price</h2></div>
+                    <div class="card-body space-y-5">
+                        @if (product.SalePrice is not null)
+                        {
+                            <div class="rounded-xl bg-zinc-50 p-4 text-sm">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-semibold">$@product.SalePrice.Value.ToString("N2")</span>
+                                    <span class="badge @(product.IsOnSale ? "badge-green" : "badge-gray")">@(product.IsOnSale ? "Running" : "Not running")</span>
+                                </div>
+                                <p class="mt-1 text-xs text-zinc-500">@(product.SaleStartsAt?.ToLocalTime().ToString("g") ?? "now") – @(product.SaleEndsAt?.ToLocalTime().ToString("g") ?? "no end")</p>
+                                <form asp-action="EndSale" method="post" class="mt-3">
+                                    <input type="hidden" name="id" value="@product.Id" />
+                                    <button class="btn btn-danger-outline btn-sm" type="submit">End sale</button>
+                                </form>
+                            </div>
+                        }
+                        <form asp-action="Sale" method="post" class="space-y-4">
+                            <input type="hidden" name="id" value="@product.Id" />
+                            <div><label for="salePrice" class="label">Sale price ($)</label><input id="salePrice" name="salePrice" type="number" step="0.01" min="0.01" class="input" required /></div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div><label for="startsAt" class="label">Starts</label><input id="startsAt" name="startsAt" type="datetime-local" class="input input-sm" /></div>
+                                <div><label for="endsAt" class="label">Ends</label><input id="endsAt" name="endsAt" type="datetime-local" class="input input-sm" /></div>
+                            </div>
+                            <button class="btn btn-dark btn-block" type="submit">Schedule sale</button>
+                        </form>
+                    </div>
+                </section>
+
+                <section class="card border-rose-200">
+                    <div class="card-body">
+                        <h2 class="card-title text-rose-700">Danger zone</h2>
+                        <p class="mt-1 text-sm text-zinc-500">Deleting removes the product permanently. Hiding it is usually better.</p>
+                        <form asp-action="Delete" method="post" class="mt-4" data-confirm="Delete this product permanently? Hiding it is usually better.">
+                            <input type="hidden" name="id" value="@product.Id" />
+                            <button class="btn btn-danger btn-sm" type="submit"><icon name="trash" class="size-4" /> Delete product</button>
+                        </form>
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,23 @@
+@{
+    var current = ViewContext.RouteData.Values["controller"] as string;
+    var links = new[] { ("Dashboard", "Dashboard"), ("Orders", "Orders"), ("Returns", "Returns"), ("Shipments", "Shipments"),
+                        ("Inventory", "Stock"), ("Products", "Products"), ("Coupons", "Coupons"), ("Customers", "Customers"), ("Reviews", "Reviews") };
+}
+<div class="mb-8">
+    <p class="text-xs font-semibold tracking-wide text-brand-600 uppercase">Back office</p>
+    <h1 class="page-title mt-1">@ViewData["Title"]</h1>
+    <nav class="-mx-4 mt-6 overflow-x-auto border-b border-zinc-200 px-4 sm:mx-0 sm:px-0" aria-label="Back office">
+        <ul class="flex gap-1 whitespace-nowrap">
+            @foreach (var (controller, label) in links)
+            {
+                var active = current == controller;
+                <li>
+                    <a asp-area="Admin" asp-controller="@controller" asp-action="Index" aria-current="@(active ? "page" : null)"
+                       class="-mb-px inline-block border-b-2 px-3 py-2.5 text-sm font-medium @(active ? "border-brand-600 text-brand-700" : "border-transparent text-zinc-500 hover:border-zinc-300 hover:text-zinc-800")">@label</a>
+                </li>
+            }
+        </ul>
+    </nav>
+</div>
+@if (TempData["AdminMessage"] is string message) { <div class="alert alert-success"><icon name="check-circle" class="size-5" /> @message</div> }
+@if (TempData["AdminError"] is string error) { <div class="alert alert-danger"><icon name="warning" class="size-5" /> @error</div> }

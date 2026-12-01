@@ -1,0 +1,135 @@
+@using Shopping.Web.Models.Customer
+@model CustomerProfileModel
+@{
+    ViewData["Title"] = "My account";
+    var countries = new[] { "United States", "Canada", "UK" };
+    var shortcuts = new[] { ("box", "Orders", "Order"), ("return", "Returns", "Return"), ("heart", "Wishlist", "Wishlist"), ("gift", "Rewards", "Loyalty") };
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">My account</span>
+    </nav>
+
+    <div class="mb-8 flex flex-wrap items-center gap-4">
+        <span class="grid size-14 place-items-center rounded-full bg-brand-100 text-xl font-bold text-brand-700 uppercase">@(Model.FirstName?.FirstOrDefault())@(Model.LastName?.FirstOrDefault())</span>
+        <div>
+            <h1 class="page-title">@Model.FirstName @Model.LastName</h1>
+            <p class="page-subtitle">Signed in as <span class="font-medium text-zinc-700">@Model.UserName</span> · @Model.Email</p>
+        </div>
+    </div>
+
+    @if (TempData["AccountMessage"] is string message) { <div class="alert alert-success"><icon name="check-circle" class="size-5" /> @message</div> }
+    @if (TempData["AccountError"] is string error) { <div class="alert alert-danger"><icon name="warning" class="size-5" /> @error</div> }
+
+    <div class="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        @foreach (var (icon, label, controller) in shortcuts)
+        {
+            <a asp-controller="@controller" asp-action="Index" class="card flex items-center gap-3 p-4 hover:border-zinc-300">
+                <span class="grid size-10 place-items-center rounded-xl bg-zinc-100 text-zinc-600"><icon name="@icon" class="size-5" /></span>
+                <span class="text-sm font-semibold">@label</span>
+            </a>
+        }
+    </div>
+
+    <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
+        <div class="space-y-8">
+            <section class="card">
+                <div class="card-header"><h2 class="card-title">Your details</h2></div>
+                <form asp-action="Profile" method="post" class="card-body space-y-5">
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="FirstName" class="label">First name</label>
+                            <input id="FirstName" name="FirstName" class="input" value="@Model.FirstName" required maxlength="50" autocomplete="given-name" />
+                        </div>
+                        <div>
+                            <label for="LastName" class="label">Last name</label>
+                            <input id="LastName" name="LastName" class="input" value="@Model.LastName" required maxlength="50" autocomplete="family-name" />
+                        </div>
+                    </div>
+                    <div>
+                        <label for="Phone" class="label">Phone</label>
+                        <input id="Phone" name="Phone" type="tel" class="input" value="@Model.Phone" maxlength="30" autocomplete="tel" />
+                    </div>
+                    <label class="flex items-center gap-2 text-sm text-zinc-600">
+                        <input type="checkbox" class="checkbox" id="MarketingOptIn" name="MarketingOptIn" value="true" checked="@Model.MarketingOptIn"> Email me offers and news
+                    </label>
+                    <button type="submit" class="btn btn-primary">Save changes</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-header"><h2 class="card-title">Change password</h2></div>
+                <form asp-action="ChangePassword" method="post" class="card-body space-y-5">
+                    <div>
+                        <label for="CurrentPassword" class="label">Current password</label>
+                        <input id="CurrentPassword" name="CurrentPassword" type="password" class="input" required autocomplete="current-password" />
+                    </div>
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="NewPassword" class="label">New password</label>
+                            <input id="NewPassword" name="NewPassword" type="password" class="input" required minlength="8" autocomplete="new-password" />
+                        </div>
+                        <div>
+                            <label for="ConfirmPassword" class="label">Confirm new password</label>
+                            <input id="ConfirmPassword" name="ConfirmPassword" type="password" class="input" required minlength="8" autocomplete="new-password" />
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button type="submit" class="btn btn-secondary">Change password</button>
+                        <span class="text-xs text-zinc-500">Other devices will be signed out.</span>
+                    </div>
+                </form>
+            </section>
+        </div>
+
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">Saved addresses</h2></div>
+            <div class="card-body space-y-3">
+                @if (!Model.Addresses.Any())
+                {
+                    <p class="text-sm text-zinc-500">No saved addresses yet. Add one to see delivery options and tax at checkout.</p>
+                }
+                @foreach (var a in Model.Addresses)
+                {
+                    <div class="flex items-start justify-between gap-4 rounded-xl border border-zinc-200 p-4 @(a.IsDefault ? "border-brand-200 bg-brand-50/50" : "")">
+                        <div class="text-sm">
+                            <p class="flex items-center gap-2 font-semibold">@a.Label @if (a.IsDefault) { <span class="badge badge-brand">Default</span> }</p>
+                            <p class="mt-1 text-zinc-600">@a.FirstName @a.LastName</p>
+                            <p class="text-zinc-500">@a.AddressLine, @a.State @a.ZipCode, @a.Country</p>
+                        </div>
+                        <form asp-action="DeleteAddress" method="post" data-confirm="Delete this address?">
+                            <input type="hidden" name="addressId" value="@a.Id" />
+                            <button type="submit" class="btn btn-ghost btn-icon text-zinc-400 hover:text-rose-600" aria-label="Delete address @a.Label"><icon name="trash" class="size-5" /></button>
+                        </form>
+                    </div>
+                }
+            </div>
+
+            <form asp-action="SaveAddress" method="post" class="space-y-5 border-t border-zinc-200 p-5 sm:p-6">
+                <h3 class="text-sm font-semibold">Add an address</h3>
+                <div class="grid gap-5 sm:grid-cols-3">
+                    <div><label for="Label" class="label">Label</label><input id="Label" name="Label" class="input" value="Home" required maxlength="30" /></div>
+                    <div><label for="aFirst" class="label">First name</label><input id="aFirst" name="FirstName" class="input" value="@Model.FirstName" required maxlength="50" /></div>
+                    <div><label for="aLast" class="label">Last name</label><input id="aLast" name="LastName" class="input" value="@Model.LastName" required maxlength="50" /></div>
+                </div>
+                <div><label for="AddressLine" class="label">Address</label><input id="AddressLine" name="AddressLine" class="input" required maxlength="180" autocomplete="street-address" /></div>
+                <div class="grid gap-5 sm:grid-cols-3">
+                    <div>
+                        <label for="aCountry" class="label">Country</label>
+                        <select id="aCountry" name="Country" class="select" required>
+                            @foreach (var c in countries) { <option value="@c">@c</option> }
+                        </select>
+                    </div>
+                    <div><label for="aState" class="label">State / province</label><input id="aState" name="State" class="input" required maxlength="50" /></div>
+                    <div><label for="aZip" class="label">Zip</label><input id="aZip" name="ZipCode" class="input" required maxlength="5" /></div>
+                </div>
+                <label class="flex items-center gap-2 text-sm text-zinc-600">
+                    <input type="checkbox" class="checkbox" id="IsDefault" name="IsDefault" value="true"> Make this my default address
+                </label>
+                <button type="submit" class="btn btn-secondary"><icon name="plus" class="size-4" /> Add address</button>
+            </form>
+        </section>
+    </div>
+</div>

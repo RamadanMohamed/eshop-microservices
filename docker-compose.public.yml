@@ -1,0 +1,12 @@
+# Override for sharing the shop on a public link (Cloudflare Tunnel, see deploy/share-public.ps1).
+# Only the shop is exposed; this makes it safe to show strangers:
+#   - Production mode: friendly error page instead of stack traces and source paths
+#   - Trust X-Forwarded-Proto/For from the tunnel so the app knows visitors use HTTPS (secure cookies, real client IPs)
+#
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml -f docker-compose.public.yml up -d --no-deps shopping.web
+
+services:
+  shopping.web:
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"

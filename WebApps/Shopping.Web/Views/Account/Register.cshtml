@@ -1,0 +1,55 @@
+@model Shopping.Web.Models.Account.RegisterModel
+@{
+    ViewData["Title"] = "Create an account";
+}
+
+<div class="flex min-h-[70vh] items-center justify-center px-4 py-12">
+    <div class="w-full max-w-lg">
+        <div class="text-center">
+            <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-brand-600 text-white"><icon name="user" class="size-6" /></span>
+            <h1 class="mt-6 text-2xl font-bold">Create your account</h1>
+            <p class="mt-2 text-sm text-zinc-500">Track orders, save addresses and earn rewards on every purchase.</p>
+        </div>
+
+        <div class="card card-body mt-8 sm:p-8">
+            <form asp-action="Register" method="post" class="space-y-5" data-once>
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="All"></div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label asp-for="FirstName" class="label"></label>
+                        <input asp-for="FirstName" class="input" autocomplete="given-name" autofocus />
+                    </div>
+                    <div>
+                        <label asp-for="LastName" class="label"></label>
+                        <input asp-for="LastName" class="input" autocomplete="family-name" />
+                    </div>
+                </div>
+                <div>
+                    <label asp-for="UserName" class="label"></label>
+                    <input asp-for="UserName" class="input" autocomplete="username" />
+                </div>
+                <div>
+                    <label asp-for="Email" class="label"></label>
+                    <input asp-for="Email" class="input" autocomplete="email" />
+                </div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label asp-for="Password" class="label"></label>
+                        <input asp-for="Password" class="input" autocomplete="new-password" />
+                    </div>
+                    <div>
+                        <label asp-for="ConfirmPassword" class="label"></label>
+                        <input asp-for="ConfirmPassword" class="input" autocomplete="new-password" />
+                    </div>
+                </div>
+                <p class="hint">At least 8 characters, with an upper-case letter, a lower-case letter and a digit.</p>
+                <button type="submit" class="btn btn-primary btn-block" data-busy="Creating your account…">Create account</button>
+            </form>
+        </div>
+
+        <p class="mt-6 text-center text-sm text-zinc-500">
+            Already have an account? <a class="link" asp-action="Login" asp-route-returnUrl="@Model.ReturnUrl">Sign in</a>
+        </p>
+    </div>
+</div>

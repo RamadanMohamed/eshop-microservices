@@ -1,0 +1,97 @@
+# Local override: build images from apps published on the host (deploy/publish-local.ps1)
+# instead of restoring/compiling inside Docker. For networks where containers can't reach
+# NuGet (e.g. HTTPS inspection by a corporate proxy).
+#
+#   ./deploy/publish-local.ps1
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+
+x-prebuilt: &prebuilt |
+  FROM mcr.microsoft.com/dotnet/aspnet:8.0
+  # Writable folder for services that keep files (Discount's SQLite database)
+  RUN mkdir -p /app/data && chown app:app /app/data
+  USER app
+  WORKDIR /app
+  COPY . .
+  ARG APP_DLL
+  ENV APP_DLL=$${APP_DLL}
+  ENTRYPOINT ["sh", "-c", "exec dotnet \"$${APP_DLL}\""]
+
+services:
+  catalog.api:
+    build:
+      context: ./artifacts/publish/catalog
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Catalog.Api.dll }
+  basket.api:
+    build:
+      context: ./artifacts/publish/basket
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Basket.Api.dll }
+  discount.grpc:
+    build:
+      context: ./artifacts/publish/discount
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Discount.Grpc.dll }
+  ordering.api:
+    build:
+      context: ./artifacts/publish/ordering
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Ordering.Api.dll }
+  inventory.api:
+    build:
+      context: ./artifacts/publish/inventory
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Inventory.Api.dll }
+  loyalty.api:
+    build:
+      context: ./artifacts/publish/loyalty
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Loyalty.Api.dll }
+  customer.api:
+    build:
+      context: ./artifacts/publish/customer
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Customer.Api.dll }
+  review.api:
+    build:
+      context: ./artifacts/publish/review
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Review.Api.dll }
+  shipping.api:
+    build:
+      context: ./artifacts/publish/shipping
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Shipping.Api.dll }
+  notification.api:
+    build:
+      context: ./artifacts/publish/notification
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Notification.Api.dll }
+  identity.api:
+    build:
+      context: ./artifacts/publish/identity
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Identity.Api.dll }
+  yarpapigateway:
+    build:
+      context: ./artifacts/publish/gateway
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: YarpApiGateway.dll }
+  shopping.web:
+    build:
+      context: ./artifacts/publish/web
+      dockerfile: !reset null
+      dockerfile_inline: *prebuilt
+      args: { APP_DLL: Shopping.Web.dll }

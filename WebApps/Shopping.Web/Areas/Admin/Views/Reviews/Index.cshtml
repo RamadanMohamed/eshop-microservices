@@ -1,0 +1,48 @@
+@model List<ReviewModel>
+@{
+    ViewData["Title"] = "Reviews";
+}
+
+<div class="page max-w-[96rem]">
+    <partial name="_AdminNav" />
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Date</th><th>Product</th><th>Customer</th><th>Rating</th><th>Review</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="whitespace-nowrap">@r.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                        <td><a class="link font-mono text-xs" asp-area="" asp-controller="Product" asp-action="Detail" asp-route-productId="@r.ProductId">@r.ProductId.ToString()[..8]</a></td>
+                        <td>@r.CustomerName</td>
+                        <td><partial name="_Stars" model="(double)r.Rating" /></td>
+                        <td class="max-w-md"><p class="font-medium text-zinc-900">@r.Title</p><p class="text-xs text-zinc-500">@r.Body</p></td>
+                        <td>
+                            <span class="badge @(r.Status == ReviewStatus.Published ? "badge-green" : "badge-gray")">@r.Status</span>
+                            @if (!string.IsNullOrEmpty(r.ModerationNote)) { <p class="mt-1 text-xs text-zinc-500">@r.ModerationNote</p> }
+                        </td>
+                        <td>
+                            @if (r.Status == ReviewStatus.Published)
+                            {
+                                <form asp-action="Hide" method="post" class="flex gap-1.5">
+                                    <input type="hidden" name="reviewId" value="@r.Id" />
+                                    <input name="note" class="input input-sm w-32" placeholder="Why?" aria-label="Moderation note" />
+                                    <button class="btn btn-danger-outline btn-sm" type="submit">Hide</button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="Show" method="post">
+                                    <input type="hidden" name="reviewId" value="@r.Id" />
+                                    <button class="btn btn-secondary btn-sm" type="submit">Publish</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="7" class="py-10 text-center text-zinc-500">No reviews yet.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

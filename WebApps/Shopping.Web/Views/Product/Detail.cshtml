@@ -1,0 +1,245 @@
+@using Shopping.Web.Models.Review
+@model ProductModel
+@{
+    ViewData["Title"] = Model.Name;
+    var available = ViewBag.Available as int?;
+    var reviews = ViewBag.Reviews as ProductReviewsResponse;
+    var canReview = ViewBag.CanReview as CanReviewResponse;
+    var images = Model.Images.Count > 0 ? Model.Images : new List<string> { Model.ImageFile };
+    var colors = Model.Variants.Where(v => !string.IsNullOrEmpty(v.Color)).ToList();
+    var returnUrl = Context.Request.Path + Context.Request.QueryString;
+    var outOfStock = available is <= 0;
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <a asp-controller="Product" asp-action="Index">Products</a>
+        @if (!string.IsNullOrEmpty(Model.Department))
+        {
+            <a asp-controller="Product" asp-action="Index" asp-route-department="@Model.Department">@Model.Department</a>
+        }
+        @if (Model.Category.FirstOrDefault() is string mainCategory)
+        {
+            <a asp-controller="Product" asp-action="Index" asp-route-department="@Model.Department" asp-route-category="@mainCategory">@mainCategory</a>
+        }
+        <span aria-current="page">@Model.Name</span>
+    </nav>
+
+    @if (TempData["WishlistMessage"] is string wish) { <div class="alert alert-info"><icon name="heart" class="size-5" /> @wish</div> }
+    @if (TempData["CartError"] is string cartError) { <div class="alert alert-danger"><icon name="warning" class="size-5" /> @cartError</div> }
+
+    <div class="grid gap-10 lg:grid-cols-2 lg:gap-16">
+        <!-- Gallery -->
+        <div>
+            <div class="flex aspect-square items-center justify-center overflow-hidden rounded-3xl bg-zinc-100">
+                <img data-gallery-main class="size-full object-contain p-10 mix-blend-multiply" src="@Url.ProductImage(images[0], large: true)" alt="@Model.Name" />
+            </div>
+            @if (images.Count > 1)
+            {
+                <div class="mt-4 grid grid-cols-5 gap-3">
+                    @for (var i = 0; i < images.Count; i++)
+                    {
+                        <button type="button" data-gallery-src="@Url.ProductImage(images[i])" aria-current="@(i == 0 ? "true" : "false")"
+                                class="aspect-square overflow-hidden rounded-xl bg-zinc-100 ring-2 ring-transparent hover:ring-zinc-300 aria-[current=true]:ring-brand-600"
+                                aria-label="Show image @(i + 1)">
+                            <img class="size-full object-contain p-2 mix-blend-multiply" src="@Url.ProductImage(images[i])" alt="" loading="lazy" />
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- Buy box -->
+        <div>
+            @if (!string.IsNullOrEmpty(Model.Brand)) { <p class="text-sm font-semibold tracking-wide text-brand-600 uppercase">@Model.Brand</p> }
+            <h1 class="mt-2 text-3xl font-bold sm:text-4xl">@Model.Name</h1>
+            <a href="#reviews" class="mt-3 inline-flex items-center gap-2 text-sm text-zinc-500 hover:text-zinc-900">
+                <partial name="_Stars" model="Model.AverageRating" />
+                @Model.AverageRating.ToString("0.0") · @Model.ReviewCount review@(Model.ReviewCount == 1 ? "" : "s")
+            </a>
+
+            <div class="mt-6 text-3xl"><partial name="_Price" model="Model" /></div>
+            @if (Model.IsOnSale && Model.SaleEndsAt is not null)
+            {
+                <p class="mt-2 text-sm font-medium text-rose-600">Sale ends @Model.SaleEndsAt.Value.ToLocalTime().ToString("MMMM d")</p>
+            }
+
+            <p class="mt-6 leading-7 text-zinc-600">@Model.Description</p>
+
+            <div class="mt-6">
+                @if (available is null) { <span class="badge badge-gray">Stock information unavailable</span> }
+                else if (available <= 0) { <span class="badge badge-red">Out of stock</span> }
+                else if (available <= 5) { <span class="badge badge-yellow">Only @available left</span> }
+                else { <span class="badge badge-green"><icon name="check" class="size-3.5" /> In stock</span> }
+            </div>
+
+            <form asp-controller="Product" asp-action="AddToCart" method="post" class="mt-8 space-y-6 border-t border-zinc-200 pt-8">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="colors" class="label">Color</label>
+                        <select name="color" class="select" id="colors">
+                            @if (colors.Count > 0)
+                            {
+                                foreach (var variant in colors)
+                                {
+                                    <option value="@variant.Color">@variant.Color @(variant.PriceAdjustment != 0 ? $"(+${variant.PriceAdjustment:0.00})" : "")</option>
+                                }
+                            }
+                            else
+                            {
+                                <option selected value="Black">Black</option>
+                                <option value="Blue">Blue</option>
+                                <option value="Red">Red</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label for="quantity" class="label">Quantity</label>
+                        <div class="flex rounded-lg shadow-sm" data-stepper>
+                            <button type="button" data-step="-1" class="rounded-l-lg border border-r-0 border-zinc-300 bg-white px-3 text-zinc-600 hover:bg-zinc-50" aria-label="Decrease quantity"><icon name="minus" class="size-4" /></button>
+                            <input name="quantity" type="number" class="input rounded-none text-center shadow-none" id="quantity" min="1" max="100" value="1">
+                            <button type="button" data-step="1" class="rounded-r-lg border border-l-0 border-zinc-300 bg-white px-3 text-zinc-600 hover:bg-zinc-50" aria-label="Increase quantity"><icon name="plus" class="size-4" /></button>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" name="productId" value="@Model.Id" />
+                <button type="submit" class="btn btn-primary btn-lg btn-block" disabled="@outOfStock">
+                    <icon name="cart" class="size-5" /> @(outOfStock ? "Out of stock" : "Add to cart")
+                </button>
+            </form>
+            <form asp-controller="Wishlist" asp-action="Add" method="post" class="mt-3">
+                <input type="hidden" name="productId" value="@Model.Id" />
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <button type="submit" class="btn btn-secondary btn-lg btn-block"><icon name="heart" class="size-5" /> Save to wishlist</button>
+            </form>
+
+            @if (Model.Category.Count > 0)
+            {
+                <div class="mt-6 flex flex-wrap items-center gap-2 text-sm">
+                    <span class="text-zinc-500">Category:</span>
+                    @foreach (var c in Model.Category)
+                    {
+                        <a asp-controller="Product" asp-action="Index" asp-route-department="@Model.Department" asp-route-category="@c" class="badge badge-gray hover:bg-zinc-200">@c</a>
+                    }
+                    @if (!string.IsNullOrEmpty(Model.Brand))
+                    {
+                        <span class="ml-2 text-zinc-500">Brand:</span>
+                        <a asp-controller="Product" asp-action="Index" asp-route-brand="@Model.Brand" class="badge badge-gray hover:bg-zinc-200">@Model.Brand</a>
+                    }
+                </div>
+            }
+
+            <ul class="mt-8 grid gap-3 rounded-2xl bg-zinc-100 p-5 text-sm text-zinc-600 sm:grid-cols-3">
+                <li class="flex items-center gap-2"><icon name="truck" class="size-5 text-zinc-400" /> Fast delivery</li>
+                <li class="flex items-center gap-2"><icon name="return" class="size-5 text-zinc-400" /> 30-day returns</li>
+                <li class="flex items-center gap-2"><icon name="gift" class="size-5 text-zinc-400" /> Earn points</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Reviews -->
+    <section id="reviews" class="mt-20 scroll-mt-24 border-t border-zinc-200 pt-12">
+        <h2 class="text-2xl font-bold">Customer reviews</h2>
+
+        @if (TempData["ReviewMessage"] is string rm) { <div class="alert alert-success mt-6"><icon name="check-circle" class="size-5" /> @rm</div> }
+        @if (TempData["ReviewError"] is string re) { <div class="alert alert-danger mt-6"><icon name="warning" class="size-5" /> @re</div> }
+
+        <div class="mt-8 grid gap-12 lg:grid-cols-[20rem_1fr]">
+            <div>
+                @if (reviews is null)
+                {
+                    <p class="text-sm text-zinc-500">Reviews are unavailable right now.</p>
+                }
+                else
+                {
+                    <div class="flex items-center gap-4">
+                        <p class="text-5xl font-bold tabular-nums">@reviews.Summary.AverageRating.ToString("0.0")</p>
+                        <div>
+                            <partial name="_Stars" model="reviews.Summary.AverageRating" />
+                            <p class="mt-1 text-sm text-zinc-500">Based on @reviews.Summary.ReviewCount review@(reviews.Summary.ReviewCount == 1 ? "" : "s")</p>
+                        </div>
+                    </div>
+                    <dl class="mt-6 space-y-2">
+                        @for (var star = 5; star >= 1; star--)
+                        {
+                            var count = reviews.Summary.Distribution.GetValueOrDefault(star);
+                            var pct = reviews.Summary.ReviewCount == 0 ? 0 : count * 100 / reviews.Summary.ReviewCount;
+                            <div class="flex items-center gap-3 text-sm">
+                                <dt class="w-12 shrink-0 text-zinc-600">@star star</dt>
+                                <dd class="flex flex-1 items-center gap-3">
+                                    <span class="h-2 flex-1 overflow-hidden rounded-full bg-zinc-200"><span class="block h-full rounded-full bg-amber-400" style="width:@pct%"></span></span>
+                                    <span class="w-6 text-right text-zinc-500 tabular-nums">@count</span>
+                                </dd>
+                            </div>
+                        }
+                    </dl>
+                }
+
+                <div class="mt-8 rounded-2xl border border-zinc-200 bg-white p-5">
+                    @if (canReview?.CanReview == true)
+                    {
+                        var existing = canReview.ExistingReview;
+                        <h3 class="text-base font-semibold">@(existing is null ? "Write a review" : "Update your review")</h3>
+                        <form asp-controller="Product" asp-action="Review" method="post" class="mt-4 space-y-4">
+                            <input type="hidden" name="productId" value="@Model.Id" />
+                            <div>
+                                <label for="rating" class="label">Rating</label>
+                                <select id="rating" name="rating" class="select">
+                                    @for (var star = 5; star >= 1; star--)
+                                    {
+                                        <option value="@star" selected="@(existing?.Rating == star)">@star star@(star > 1 ? "s" : "")</option>
+                                    }
+                                </select>
+                            </div>
+                            <div>
+                                <label for="title" class="label">Title</label>
+                                <input id="title" name="title" class="input" maxlength="120" required value="@existing?.Title" />
+                            </div>
+                            <div>
+                                <label for="body" class="label">Your review</label>
+                                <textarea id="body" name="body" class="textarea" rows="4" maxlength="4000">@existing?.Body</textarea>
+                            </div>
+                            <button type="submit" class="btn btn-dark btn-block">Submit review</button>
+                        </form>
+                    }
+                    else if (User.Identity?.IsAuthenticated != true)
+                    {
+                        <h3 class="text-base font-semibold">Share your thoughts</h3>
+                        <p class="mt-1 text-sm text-zinc-500"><a class="link" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@returnUrl">Sign in</a> to review products you've received.</p>
+                    }
+                    else
+                    {
+                        <h3 class="text-base font-semibold">Share your thoughts</h3>
+                        <p class="mt-1 text-sm text-zinc-500">You can review this product once an order containing it has been delivered.</p>
+                    }
+                </div>
+            </div>
+
+            <div class="divide-y divide-zinc-200">
+                @if (reviews is not null && !reviews.Reviews.Any())
+                {
+                    <div class="flex flex-col items-center py-12 text-center">
+                        <icon name="chat" class="size-10 text-zinc-300" />
+                        <p class="mt-3 text-sm text-zinc-500">No reviews yet.</p>
+                    </div>
+                }
+                @foreach (var review in reviews?.Reviews ?? Enumerable.Empty<ReviewModel>())
+                {
+                    <article class="py-6 first:pt-0">
+                        <div class="flex items-center gap-3">
+                            <span class="grid size-9 place-items-center rounded-full bg-zinc-100 text-sm font-semibold text-zinc-600 uppercase">@review.CustomerName.FirstOrDefault()</span>
+                            <div>
+                                <p class="text-sm font-semibold text-zinc-900">@review.CustomerName</p>
+                                <p class="text-xs text-zinc-500">@review.CreatedAt.ToLocalTime().ToString("MMM d, yyyy") · <span class="text-emerald-600">Verified purchase</span></p>
+                            </div>
+                        </div>
+                        <div class="mt-3"><partial name="_Stars" model="(double)review.Rating" /></div>
+                        <h4 class="mt-2 text-sm font-semibold">@review.Title</h4>
+                        <p class="mt-1 text-sm leading-6 text-zinc-600">@review.Body</p>
+                    </article>
+                }
+            </div>
+        </div>
+    </section>
+</div>

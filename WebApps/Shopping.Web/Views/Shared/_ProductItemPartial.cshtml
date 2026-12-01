@@ -1,0 +1,33 @@
+@model ProductModel
+
+<article class="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+    <a asp-area="" asp-controller="Product" asp-action="Detail" asp-route-productId="@Model.Id" class="relative block aspect-square bg-zinc-100">
+        <img class="size-full object-contain p-6 mix-blend-multiply transition duration-300 group-hover:scale-105"
+             src="@Url.ProductImage(Model.ImageFile)" alt="@Model.Name" loading="lazy">
+        @if (Model.IsOnSale)
+        {
+            <span class="absolute top-3 left-3 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white">Sale</span>
+        }
+    </a>
+    <div class="flex flex-1 flex-col p-4">
+        @if (!string.IsNullOrEmpty(Model.Brand))
+        {
+            <p class="text-xs font-medium tracking-wide text-zinc-500 uppercase">@Model.Brand</p>
+        }
+        <h3 class="mt-1 text-sm font-semibold text-zinc-900">
+            <a asp-area="" asp-controller="Product" asp-action="Detail" asp-route-productId="@Model.Id" class="hover:text-brand-600">@Model.Name</a>
+        </h3>
+        <div class="mt-1.5 flex items-center gap-1.5">
+            <partial name="_Stars" model="Model.AverageRating" />
+            <span class="text-xs text-zinc-500">(@Model.ReviewCount)</span>
+        </div>
+        <p class="mt-2 line-clamp-2 flex-1 text-sm text-zinc-500">@Model.Description</p>
+        <div class="mt-4 flex items-center justify-between gap-2">
+            <partial name="_Price" model="Model" />
+            <form asp-area="" asp-controller="Product" asp-action="AddToCart" method="post">
+                <input type="hidden" name="productId" value="@Model.Id" />
+                <button type="submit" class="btn btn-dark btn-sm" aria-label="Add @Model.Name to cart"><icon name="plus" class="size-4" /> Add</button>
+            </form>
+        </div>
+    </div>
+</article>

@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+option csharp_namespace = "Discount.Grpc";
+
+package discount;
+
+service DiscountProtoService {
+	rpc GetDiscount (GetDiscountRequest) returns (CouponModel);
+	rpc CreateDiscount (CreateDiscountRequest) returns (CouponModel);
+	rpc UpdateDiscount (UpdateDiscountRequest) returns (CouponModel);
+	rpc DeleteDiscount (DeleteDiscountRequest) returns (DeleteDiscountResponse);
+
+	// Order-level coupon codes typed at checkout (e.g. WELCOME10)
+	rpc ValidateCouponCode (ValidateCouponCodeRequest) returns (ValidateCouponCodeResponse);
+
+	// Sales tax for a delivery address
+	rpc CalculateTax (CalculateTaxRequest) returns (CalculateTaxResponse);
+}
+
+message CalculateTaxRequest {
+	string country = 1;
+	string state = 2;
+	double taxableAmount = 3;
+}
+
+message CalculateTaxResponse {
+	double rate = 1;        // e.g. 0.0725 for 7.25%
+	double taxAmount = 2;
+	string jurisdiction = 3;
+}
+
+message ValidateCouponCodeRequest {
+	string code = 1;
+	double orderTotal = 2;
+}
+
+message ValidateCouponCodeResponse {
+	bool isValid = 1;
+	string code = 2;
+	double discountAmount = 3;
+	string message = 4;
+}
+
+message GetDiscountRequest {
+	string productName = 1;
+}
+
+message CouponModel {
+	int32 id = 1;
+	string productName = 2;
+	string description = 3;
+	int32 amount = 4;
+}
+
+message CreateDiscountRequest {
+	CouponModel coupon = 1;
+}
+
+message UpdateDiscountRequest {
+	CouponModel coupon = 1;
+}
+
+message DeleteDiscountRequest {
+	string productName = 1;
+}
+
+message DeleteDiscountResponse {
+	bool success = 1;
+}

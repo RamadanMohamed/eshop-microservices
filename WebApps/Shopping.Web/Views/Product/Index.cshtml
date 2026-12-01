@@ -1,0 +1,256 @@
+@model ProductListPageModel
+@{
+    var s = Model.Search;
+    var activeDepartment = Model.ActiveDepartment;
+    var heading = s.Category ?? s.Department
+                  ?? (string.IsNullOrEmpty(s.Search) ? (s.OnSale == true ? "Deals" : "All products") : $"Results for \"{s.Search}\"");
+    ViewData["Title"] = heading;
+
+    // Link to this page with some filters changed (always back to page 1, unless a page is given)
+    string Link(Action<ProductSearchModel> change)
+    {
+        var c = new ProductSearchModel
+        {
+            Search = s.Search, Department = s.Department, Category = s.Category, Brand = s.Brand, MinPrice = s.MinPrice,
+            MaxPrice = s.MaxPrice, OnSale = s.OnSale, MinRating = s.MinRating, Sort = s.Sort, PageNumber = 1, PageSize = s.PageSize
+        };
+        change(c);
+        return Url.Action("Index", new
+        {
+            c.Search, c.Department, c.Category, c.Brand, c.MinPrice, c.MaxPrice, c.OnSale, c.MinRating,
+            Sort = c.Sort == ProductSort.Relevance ? (ProductSort?)null : c.Sort,
+            PageNumber = c.PageNumber == 1 ? (int?)null : c.PageNumber
+        })!;
+    }
+    // Picking a department or category resets the brand (it may not exist there)
+    string DepartmentLink(string? d) => Link(c => { c.Department = d; c.Category = null; c.Brand = null; });
+    string CategoryLink(string d, string cat) => Link(c => { c.Department = d; c.Category = cat; c.Brand = null; });
+
+    var chips = new List<(string Label, string Remove)>();
+    if (!string.IsNullOrEmpty(s.Search)) chips.Add(($"\"{s.Search}\"", Link(c => c.Search = null)));
+    if (!string.IsNullOrEmpty(s.Department) && string.IsNullOrEmpty(s.Category)) chips.Add((s.Department, DepartmentLink(null)));
+    if (!string.IsNullOrEmpty(s.Category)) chips.Add((s.Category, Link(c => c.Category = null)));
+    if (!string.IsNullOrEmpty(s.Brand)) chips.Add(($"Brand: {s.Brand}", Link(c => c.Brand = null)));
+    if (s.MinPrice is not null || s.MaxPrice is not null)
+        chips.Add(($"${s.MinPrice?.ToString("0") ?? "0"} – {(s.MaxPrice is null ? "any" : "$" + s.MaxPrice.Value.ToString("0"))}", Link(c => { c.MinPrice = null; c.MaxPrice = null; })));
+    if (s.MinRating is not null) chips.Add(($"{s.MinRating}★ & up", Link(c => c.MinRating = null)));
+    if (s.OnSale == true) chips.Add(("On sale", Link(c => c.OnSale = null)));
+
+    var sorts = new[] { (ProductSort.Relevance, "Most reviewed"), (ProductSort.Newest, "Newest"),
+                        (ProductSort.PriceAsc, "Price: low to high"), (ProductSort.PriceDesc, "Price: high to low"),
+                        (ProductSort.Rating, "Top rated"), (ProductSort.Name, "Name") };
+    var priceRanges = new (decimal? Min, decimal? Max, string Label)[] { (null, 25, "Under $25"), (25, 100, "$25 – $100"), (100, 500, "$100 – $500"), (500, null, "$500 & above") };
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <a href="@DepartmentLink(null)">Products</a>
+        @if (activeDepartment is not null)
+        {
+            <a href="@DepartmentLink(activeDepartment)">@activeDepartment</a>
+        }
+        @if (!string.IsNullOrEmpty(s.Category))
+        {
+            <span aria-current="page">@s.Category</span>
+        }
+    </nav>
+
+    <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="page-title">@heading</h1>
+            <p class="page-subtitle">@Model.TotalCount product@(Model.TotalCount == 1 ? "" : "s")</p>
+        </div>
+        <form method="get" asp-action="Index" class="flex items-center gap-2">
+            <input type="hidden" name="Search" value="@s.Search" />
+            <input type="hidden" name="Department" value="@s.Department" />
+            <input type="hidden" name="Category" value="@s.Category" />
+            <input type="hidden" name="Brand" value="@s.Brand" />
+            <input type="hidden" name="MinPrice" value="@s.MinPrice" />
+            <input type="hidden" name="MaxPrice" value="@s.MaxPrice" />
+            <input type="hidden" name="OnSale" value="@s.OnSale" />
+            <input type="hidden" name="MinRating" value="@s.MinRating" />
+            <label for="sort" class="text-sm text-zinc-500">Sort by</label>
+            <select id="sort" name="Sort" class="select w-48" onchange="this.form.submit()">
+                @foreach (var option in sorts)
+                {
+                    <option value="@option.Item1" selected="@(s.Sort == option.Item1)">@option.Item2</option>
+                }
+            </select>
+            <noscript><button class="btn btn-secondary btn-sm" type="submit">Sort</button></noscript>
+        </form>
+    </div>
+
+    <!-- Category pills for the current department (quick switching, also on phones) -->
+    @{
+        var current = Model.Departments.FirstOrDefault(d => d.Name == activeDepartment);
+    }
+    @if (current is not null)
+    {
+        <div class="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <div class="flex gap-2 whitespace-nowrap">
+                <a href="@DepartmentLink(current.Name)"
+                   class="rounded-full px-4 py-2 text-sm font-medium @(string.IsNullOrEmpty(s.Category) ? "bg-zinc-900 text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200 ring-inset hover:bg-zinc-50")">All @current.Name</a>
+                @foreach (var c in current.Categories)
+                {
+                    <a href="@CategoryLink(current.Name, c.Name)"
+                       class="rounded-full px-4 py-2 text-sm font-medium @(c.Name == s.Category ? "bg-zinc-900 text-white" : "bg-white text-zinc-700 ring-1 ring-zinc-200 ring-inset hover:bg-zinc-50")">@c.Name <span class="opacity-60">@c.ProductCount</span></a>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="grid gap-8 lg:grid-cols-[16rem_1fr]">
+        <aside class="space-y-6">
+            <!-- Category tree -->
+            <details class="group" open data-collapse-below="1024">
+                <summary class="mb-3 flex cursor-pointer list-none items-center gap-2 text-sm font-semibold lg:pointer-events-none">
+                    <icon name="dashboard" class="size-4" /> Categories
+                    <icon name="chevron-down" class="ml-auto size-4 transition group-open:rotate-180 lg:hidden" />
+                </summary>
+                <nav aria-label="Categories" class="space-y-0.5 text-sm">
+                    <a href="@DepartmentLink(null)"
+                       class="flex items-center justify-between rounded-lg px-3 py-2 @(activeDepartment is null ? "bg-zinc-900 font-semibold text-white" : "text-zinc-700 hover:bg-zinc-100")">
+                        All products
+                    </a>
+                    @foreach (var d in Model.Departments)
+                    {
+                        var open = d.Name == activeDepartment;
+                        <div>
+                            <a href="@DepartmentLink(d.Name)" aria-current="@(open && string.IsNullOrEmpty(s.Category) ? "page" : null)"
+                               class="flex items-center gap-2.5 rounded-lg px-3 py-2 @(open ? "font-semibold text-zinc-900" : "text-zinc-700 hover:bg-zinc-100") @(open && string.IsNullOrEmpty(s.Category) ? "bg-zinc-100" : "")">
+                                <icon name="@d.IconName" class="size-4 text-zinc-400" />
+                                <span class="flex-1">@d.Name</span>
+                                <span class="text-xs text-zinc-400 tabular-nums">@d.ProductCount</span>
+                            </a>
+                            @if (open)
+                            {
+                                <ul class="mt-0.5 mb-2 ml-5 space-y-0.5 border-l border-zinc-200 pl-3">
+                                    @foreach (var c in d.Categories)
+                                    {
+                                        var active = c.Name == s.Category;
+                                        <li>
+                                            <a href="@CategoryLink(d.Name, c.Name)" aria-current="@(active ? "page" : null)"
+                                               class="flex items-center justify-between rounded-md px-2.5 py-1.5 @(active ? "bg-brand-50 font-semibold text-brand-700" : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900")">
+                                                <span>@c.Name</span>
+                                                <span class="text-xs text-zinc-400 tabular-nums">@c.ProductCount</span>
+                                            </a>
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    }
+                </nav>
+            </details>
+
+            <!-- Filters -->
+            <details class="group border-t border-zinc-200 pt-6" open data-collapse-below="1024">
+                <summary class="mb-4 flex cursor-pointer list-none items-center gap-2 text-sm font-semibold lg:pointer-events-none">
+                    <icon name="filter" class="size-4" /> Filters
+                    <icon name="chevron-down" class="ml-auto size-4 transition group-open:rotate-180 lg:hidden" />
+                </summary>
+                <form method="get" asp-action="Index" class="space-y-5">
+                    <input type="hidden" name="Department" value="@s.Department" />
+                    <input type="hidden" name="Category" value="@s.Category" />
+                    <input type="hidden" name="Sort" value="@s.Sort" />
+                    <div>
+                        <label for="f-search" class="label">Search</label>
+                        <input id="f-search" name="Search" value="@s.Search" class="input" maxlength="100" placeholder="@(activeDepartment is null ? "All products" : $"In {s.Category ?? activeDepartment}")" />
+                    </div>
+                    @if (Model.Brands.Any())
+                    {
+                        <div>
+                            <label for="f-brand" class="label">Brand</label>
+                            <select id="f-brand" name="Brand" class="select">
+                                <option value="">All brands (@Model.Brands.Count())</option>
+                                @foreach (var b in Model.Brands)
+                                {
+                                    <option value="@b" selected="@(b == s.Brand)">@b</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                    <fieldset>
+                        <legend class="label">Price</legend>
+                        <div class="mb-2 flex flex-wrap gap-1.5">
+                            @foreach (var r in priceRanges)
+                            {
+                                var on = s.MinPrice == r.Min && s.MaxPrice == r.Max;
+                                <a href="@Link(c => { c.MinPrice = r.Min; c.MaxPrice = r.Max; })"
+                                   class="rounded-full px-2.5 py-1 text-xs font-medium @(on ? "bg-zinc-900 text-white" : "bg-white text-zinc-600 ring-1 ring-zinc-200 ring-inset hover:bg-zinc-50")">@r.Label</a>
+                            }
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input name="MinPrice" value="@s.MinPrice" type="number" min="0" step="1" class="input" placeholder="Min $" aria-label="Minimum price" />
+                            <span class="text-zinc-400">–</span>
+                            <input name="MaxPrice" value="@s.MaxPrice" type="number" min="0" step="1" class="input" placeholder="Max $" aria-label="Maximum price" />
+                        </div>
+                    </fieldset>
+                    <fieldset>
+                        <legend class="label">Customer rating</legend>
+                        <div class="space-y-1.5">
+                            @foreach (var r in new double?[] { null, 4, 3, 2 })
+                            {
+                                <label class="flex items-center gap-2 text-sm text-zinc-600">
+                                    <input type="radio" class="radio" name="MinRating" value="@(r?.ToString() ?? "")" checked="@(s.MinRating == r)" />
+                                    @if (r is null) { <span>Any rating</span> }
+                                    else { <partial name="_Stars" model="r.Value" /><span>&amp; up</span> }
+                                </label>
+                            }
+                        </div>
+                    </fieldset>
+                    <label class="flex items-center gap-2 text-sm text-zinc-700">
+                        <input type="checkbox" class="checkbox" name="OnSale" value="true" checked="@(s.OnSale == true)"> On sale only
+                    </label>
+                    <button type="submit" class="btn btn-dark btn-block">Apply filters</button>
+                </form>
+            </details>
+        </aside>
+
+        <section aria-label="Products">
+            @if (chips.Count > 0)
+            {
+                <div class="mb-5 flex flex-wrap items-center gap-2">
+                    @foreach (var (label, remove) in chips)
+                    {
+                        <a href="@remove" class="inline-flex items-center gap-1.5 rounded-full bg-brand-50 py-1 pr-2 pl-3 text-sm font-medium text-brand-700 ring-1 ring-brand-200 ring-inset hover:bg-brand-100"
+                           aria-label="Remove filter @label">
+                            @label <icon name="x" class="size-3.5" />
+                        </a>
+                    }
+                    <a asp-action="Index" class="text-sm font-medium text-zinc-500 hover:text-zinc-900">Clear all</a>
+                </div>
+            }
+
+            @if (!Model.Products.Any())
+            {
+                <div class="rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-16 text-center">
+                    <icon name="search" class="mx-auto size-10 text-zinc-300" />
+                    <h2 class="mt-4 text-base font-semibold">No products match your filters</h2>
+                    <p class="mt-1 text-sm text-zinc-500">Try removing a filter or searching for something else.</p>
+                    <a asp-action="Index" class="btn btn-secondary mt-6">Clear filters</a>
+                </div>
+            }
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                @foreach (var product in Model.Products)
+                {
+                    <partial name="_ProductItemPartial" model="@product" />
+                }
+            </div>
+
+            @if (Model.PageCount > 1)
+            {
+                <nav class="pager" aria-label="Pages">
+                    <a href="@Link(c => c.PageNumber = s.PageNumber - 1)" class="@(s.PageNumber <= 1 ? "is-disabled" : "")" aria-label="Previous page"><icon name="chevron-left" class="size-4" /></a>
+                    @for (var p = 1; p <= Model.PageCount; p++)
+                    {
+                        var page = p;
+                        <a href="@Link(c => c.PageNumber = page)" class="@(p == s.PageNumber ? "is-active" : "")" aria-current="@(p == s.PageNumber ? "page" : null)">@p</a>
+                    }
+                    <a href="@Link(c => c.PageNumber = s.PageNumber + 1)" class="@(s.PageNumber >= Model.PageCount ? "is-disabled" : "")" aria-label="Next page"><icon name="chevron-right" class="size-4" /></a>
+                </nav>
+            }
+        </section>
+    </div>
+</div>

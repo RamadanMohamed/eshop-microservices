@@ -1,0 +1,63 @@
+@model ReturnFormModel
+@{
+    ViewData["Title"] = "Return items";
+}
+
+<div class="page max-w-4xl">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <a asp-controller="Order" asp-action="Index">Orders</a>
+        <span aria-current="page">Return items</span>
+    </nav>
+
+    <div class="mb-8">
+        <h1 class="page-title">Return items</h1>
+        <p class="page-subtitle">
+            Choose how many of each item you're sending back. Returns are accepted within 30 days of delivery,
+            and the refund matches what you paid, including any coupon or points discount.
+        </p>
+    </div>
+
+    <div asp-validation-summary="All"></div>
+
+    <form asp-controller="Return" asp-action="Create" method="post" class="space-y-6">
+        <input type="hidden" asp-for="OrderId" />
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                    <tr><th>Product</th><th class="num">Ordered</th><th class="num">Unit price</th><th class="w-32">Return</th></tr>
+                </thead>
+                <tbody>
+                    @for (var i = 0; i < Model.Lines.Count; i++)
+                    {
+                        <tr>
+                            <td class="font-medium text-zinc-900">
+                                @Model.Lines[i].ProductName
+                                <input type="hidden" asp-for="Lines[i].ProductId" />
+                                <input type="hidden" asp-for="Lines[i].ProductName" />
+                                <input type="hidden" asp-for="Lines[i].OrderedQuantity" />
+                                <input type="hidden" asp-for="Lines[i].Price" />
+                            </td>
+                            <td class="num">@Model.Lines[i].OrderedQuantity</td>
+                            <td class="num">$@Model.Lines[i].Price.ToString("0.00")</td>
+                            <td>
+                                <input asp-for="Lines[i].Quantity" type="number" class="input input-sm" min="0" max="@Model.Lines[i].OrderedQuantity"
+                                       aria-label="Quantity to return of @Model.Lines[i].ProductName" />
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="card card-body">
+            <label asp-for="Reason" class="label">Reason for the return</label>
+            <textarea asp-for="Reason" class="textarea" rows="3" maxlength="500" required></textarea>
+        </div>
+
+        <div class="flex gap-3">
+            <button type="submit" class="btn btn-primary">Request return</button>
+            <a asp-controller="Order" asp-action="Index" class="btn btn-ghost">Back to orders</a>
+        </div>
+    </form>
+</div>

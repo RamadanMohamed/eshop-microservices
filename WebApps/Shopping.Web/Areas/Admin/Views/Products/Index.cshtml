@@ -1,0 +1,60 @@
+@model IEnumerable<ProductModel>
+@{
+    ViewData["Title"] = "Products";
+}
+
+<div class="page max-w-[96rem]">
+    <partial name="_AdminNav" />
+
+    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <form method="get" class="flex gap-2">
+            <div class="relative">
+                <icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
+                <input name="search" value="@ViewBag.Search" class="input w-72 pl-9" placeholder="Search products" aria-label="Search products" />
+            </div>
+            <button class="btn btn-dark" type="submit">Search</button>
+            <span class="self-center text-sm text-zinc-500">@ViewBag.TotalCount product(s)</span>
+        </form>
+        <div class="flex gap-2">
+            <form asp-action="Import" method="post" data-once data-confirm="Import or refresh all products from the DummyJSON catalog?">
+                <button class="btn btn-secondary" type="submit" data-busy="Importing…"><icon name="return" class="size-4" /> Import from DummyJSON</button>
+            </form>
+            <a asp-action="Edit" class="btn btn-primary"><icon name="plus" class="size-4" /> New product</a>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Product</th><th>Category</th><th class="num">List price</th><th class="num">Current</th><th>Rating</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var p in Model)
+                {
+                    <tr>
+                        <td>
+                            <div class="flex items-center gap-3">
+                                <img src="@Url.ProductImage(p.ImageFile)" alt="" class="size-10 rounded-lg bg-zinc-100 object-contain p-1 mix-blend-multiply" loading="lazy" />
+                                <div><p class="font-medium text-zinc-900">@p.Name</p><p class="text-xs text-zinc-500">@p.Brand</p></div>
+                            </div>
+                        </td>
+                        <td><p class="text-zinc-900">@string.Join(", ", p.Category)</p><p class="text-xs text-zinc-500">@p.Department</p></td>
+                        <td class="num">$@p.Price.ToString("N2")</td>
+                        <td class="num">$@p.CurrentPrice.ToString("N2") @if (p.IsOnSale) { <span class="badge badge-red ml-1">Sale</span> }</td>
+                        <td class="whitespace-nowrap">@p.AverageRating.ToString("0.0") <span class="text-zinc-400">(@p.ReviewCount)</span></td>
+                        <td><span class="badge @(p.IsActive ? "badge-green" : "badge-gray")">@(p.IsActive ? "Active" : "Hidden")</span></td>
+                        <td class="text-right"><a asp-action="Edit" asp-route-id="@p.Id" class="btn btn-secondary btn-sm">Edit</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @if ((long)ViewBag.PageCount > 1)
+    {
+        <nav class="pager" aria-label="Pages">
+            @for (var p = 1; p <= (long)ViewBag.PageCount; p++)
+            {
+                <a class="@(p == (int)ViewBag.Page ? "is-active" : "")" asp-action="Index" asp-route-search="@ViewBag.Search" asp-route-page="@p">@p</a>
+            }
+        </nav>
+    }
+</div>

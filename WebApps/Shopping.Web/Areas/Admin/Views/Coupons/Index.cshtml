@@ -1,0 +1,67 @@
+@model List<CouponCodeModel>
+@{
+    ViewData["Title"] = "Coupons";
+}
+
+<div class="page max-w-[96rem]">
+    <partial name="_AdminNav" />
+
+    <div class="grid gap-8 xl:grid-cols-[1fr_22rem] xl:items-start">
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Code</th><th>Discount</th><th class="num">Min order</th><th>Valid</th><th class="num">Used</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var c in Model)
+                    {
+                        <tr>
+                            <td><span class="font-mono text-sm font-semibold text-zinc-900">@c.Code</span><p class="text-xs text-zinc-500">@c.Description</p></td>
+                            <td class="whitespace-nowrap">@(c.DiscountType == CouponDiscountType.Percentage ? $"{c.Value:0.##}%" : $"${c.Value:0.00}")@(c.MaximumDiscountAmount is null ? "" : $" (max ${c.MaximumDiscountAmount:0.00})")</td>
+                            <td class="num">$@c.MinimumOrderAmount.ToString("N2")</td>
+                            <td class="text-xs whitespace-nowrap">@(c.StartsAt?.ToLocalTime().ToString("d") ?? "now") – @(c.ExpiresAt?.ToLocalTime().ToString("d") ?? "no end")</td>
+                            <td class="num">@c.UsedCount@(c.MaxUses is null ? "" : $" / {c.MaxUses}")</td>
+                            <td><span class="badge @(c.IsActive ? "badge-green" : "badge-gray")">@(c.IsActive ? "Active" : "Inactive")</span></td>
+                            <td class="text-right">
+                                @if (c.IsActive)
+                                {
+                                    <form asp-action="Deactivate" method="post" data-confirm="Deactivate @c.Code?">
+                                        <input type="hidden" name="code" value="@c.Code" />
+                                        <button class="btn btn-danger-outline btn-sm" type="submit">Deactivate</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @if (!Model.Any()) { <tr><td colspan="7" class="py-10 text-center text-zinc-500">No coupon codes yet.</td></tr> }
+                </tbody>
+            </table>
+        </div>
+
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">New coupon code</h2></div>
+            <form asp-action="Create" method="post" class="card-body space-y-4">
+                <div><label for="Code" class="label">Code</label><input id="Code" name="Code" class="input font-mono uppercase" required maxlength="50" /></div>
+                <div><label for="Description" class="label">Description</label><input id="Description" name="Description" class="input" maxlength="250" /></div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="DiscountType" class="label">Type</label>
+                        <select id="DiscountType" name="DiscountType" class="select">
+                            <option value="Percentage">Percentage</option>
+                            <option value="FixedAmount">Fixed amount</option>
+                        </select>
+                    </div>
+                    <div><label for="Value" class="label">Value</label><input id="Value" name="Value" type="number" step="0.01" min="0.01" class="input" required /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label for="Min" class="label">Min order</label><input id="Min" name="MinimumOrderAmount" type="number" step="0.01" min="0" value="0" class="input" /></div>
+                    <div><label for="Max" class="label">Max discount</label><input id="Max" name="MaximumDiscountAmount" type="number" step="0.01" min="0.01" class="input" /></div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label for="ExpiresAt" class="label">Expires</label><input id="ExpiresAt" name="ExpiresAt" type="date" class="input" /></div>
+                    <div><label for="MaxUses" class="label">Max uses</label><input id="MaxUses" name="MaxUses" type="number" min="1" class="input" /></div>
+                </div>
+                <input type="hidden" name="IsActive" value="true" />
+                <button class="btn btn-primary btn-block" type="submit"><icon name="plus" class="size-4" /> Create coupon</button>
+            </form>
+        </section>
+    </div>
+</div>

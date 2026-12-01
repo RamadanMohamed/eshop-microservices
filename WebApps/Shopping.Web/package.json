@@ -1,0 +1,14 @@
+{
+  "name": "shopping-web",
+  "private": true,
+  "description": "Builds the shop's stylesheet (Tailwind CSS) into wwwroot/css/site.css",
+  "scripts": {
+    "build:css": "tailwindcss -i ./Styles/site.css -o ./wwwroot/css/site.css --minify",
+    "watch:css": "tailwindcss -i ./Styles/site.css -o ./wwwroot/css/site.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "@tailwindcss/forms": "0.5.11",
+    "tailwindcss": "4.3.5"
+  }
+}

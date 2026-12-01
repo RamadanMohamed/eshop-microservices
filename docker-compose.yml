@@ -1,0 +1,372 @@
+# EShop microservices. Secrets come from .env (copy .env.example), never from this file.
+#
+# Public URLs on the host:
+#   Shop          http://localhost:6005        Gateway (APIs)   http://localhost:6004
+#   Seq (logs/traces) http://localhost:5340    Mailpit (emails) http://localhost:8025
+#   RabbitMQ          http://localhost:15672
+
+x-app-env: &app-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_HTTP_PORTS: "8080"
+  # Tokens are issued by identity.api and validated by every service with this shared key
+  Identity__Issuer: eshop-identity
+  Identity__Audience: eshop-api
+  Identity__SigningKey: ${JWT_SIGNING_KEY:?set in .env}
+  Observability__SeqUrl: http://seq:5341
+  Observability__OtlpEndpoint: http://seq:5341/ingest/otlp/v1/traces
+  MessageBroker__Host: amqp://messagebroker:5672
+  MessageBroker__UserName: ${RABBITMQ_USER:?set in .env}
+  MessageBroker__Password: ${RABBITMQ_PASSWORD:?set in .env}
+
+x-postgres: &postgres
+  image: postgres:16
+  restart: always
+  environment: &postgres-env
+    POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
+    interval: 5s
+    timeout: 5s
+    retries: 20
+  networks:
+    - db-network
+
+x-depends-platform: &depends-platform
+  messagebroker:
+    condition: service_healthy
+  seq:
+    condition: service_started
+
+services:
+  # ── Databases ─────────────────────────────────────────────────────────────
+  catalogdb:
+    <<: *postgres
+    container_name: catalogdb
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: CatalogDb
+    ports: ["5432:5432"]
+    volumes: [postgres_catalog:/var/lib/postgresql/data/]
+
+  basketdb:
+    <<: *postgres
+    container_name: basketdb
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: BasketDb
+    ports: ["5433:5432"]
+    volumes: [postgres_basket:/var/lib/postgresql/data/]
+
+  inventorydb:
+    <<: *postgres
+    container_name: inventorydb
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: InventoryDb
+    ports: ["5434:5432"]
+    volumes: [postgres_inventory:/var/lib/postgresql/data/]
+
+  loyaltydb:
+    <<: *postgres
+    container_name: loyaltydb
+    environment:
+      <<: *postgres-env
+      POSTGRES_DB: LoyaltyDb
+    ports: ["5435:5432"]
+    volumes: [postgres_loyalty:/var/lib/postgresql/data/]
+
+  # Customer, Review, Shipping and Notification: one server, one database each
+  servicesdb:
+    <<: *postgres
+    container_name: servicesdb
+    ports: ["5436:5432"]
+    volumes:
+      - postgres_services:/var/lib/postgresql/data/
+      - ./deploy/postgres/init-services-db.sql:/docker-entrypoint-initdb.d/init-services-db.sql:ro
+
+  orderdb:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: orderdb
+    restart: always
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?set in .env}
+    ports: ["1433:1433"]
+    volumes: [mssql_orders:/var/opt/mssql]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -C -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks: [db-network]
+
+  # ── Cache & broker ────────────────────────────────────────────────────────
+  distributedcache:
+    image: redis:7
+    container_name: distributedcache
+    restart: always
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set in .env}"]
+    ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$${REDIS_PASSWORD}\" ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    networks: [cache-network]
+
+  messagebroker:
+    image: rabbitmq:3.13-management
+    container_name: messagebroker
+    hostname: ecommerce-mq
+    restart: always
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?set in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set in .env}
+    ports: ["5672:5672", "15672:15672"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    networks: [messaging-network]
+
+  # ── Platform: logs/traces, email ─────────────────────────────────────────
+  seq:
+    image: datalust/seq:2024.3
+    container_name: seq
+    restart: always
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_ADMINPASSWORD: ${SEQ_ADMIN_PASSWORD:?set in .env}
+    ports: ["5340:80", "5341:5341"]
+    volumes: [seq_data:/data]
+    networks: [observability-network]
+
+  mailpit:
+    image: axllent/mailpit:v1.20
+    container_name: mailpit
+    restart: always
+    ports: ["8025:8025", "1025:1025"]
+    networks: [services-network]
+
+  # ── Microservices ─────────────────────────────────────────────────────────
+  catalog.api:
+    image: ${DOCKER_REGISTRY-}catalogapi
+    build: { context: ., dockerfile: Services/Catalog/Catalog.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=catalogdb;Port=5432;Database=CatalogDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      # Free product catalog (no key). Imported once on first start; staff can refresh it from Back office → Products.
+      ProductFeed__BaseUrl: https://dummyjson.com
+      ProductFeed__ImportOnStartup: ${PRODUCT_FEED_IMPORT_ON_STARTUP:-true}
+    depends_on:
+      <<: *depends-platform
+      catalogdb: { condition: service_healthy }
+    ports: ["6000:8080"]
+    networks: [db-network, services-network, messaging-network, observability-network]
+
+  basket.api:
+    image: ${DOCKER_REGISTRY-}basketapi
+    build: { context: ., dockerfile: Services/Basket/Basket.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=basketdb;Port=5432;Database=BasketDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Redis: distributedcache:6379,password=${REDIS_PASSWORD}
+      GrpcSettings__DiscountUrl: http://discount.grpc:8080
+      ServiceUrls__Catalog: http://catalog.api:8080
+      ServiceUrls__Shipping: http://shipping.api:8080
+    depends_on:
+      <<: *depends-platform
+      basketdb: { condition: service_healthy }
+      distributedcache: { condition: service_healthy }
+      discount.grpc: { condition: service_started }
+    ports: ["6001:8080"]
+    networks: [db-network, cache-network, messaging-network, services-network, observability-network]
+
+  discount.grpc:
+    image: ${DOCKER_REGISTRY-}discountgrpc
+    build: { context: ., dockerfile: Services/Discount/Discount.Grpc/Dockerfile }
+    environment:
+      <<: *app-env
+      # gRPC (HTTP/2) for Basket on 8080, admin REST API (HTTP/1.1) on 8081
+      Kestrel__Endpoints__Grpc__Url: http://+:8080
+      Kestrel__Endpoints__Grpc__Protocols: Http2
+      Kestrel__Endpoints__Rest__Url: http://+:8081
+      Kestrel__Endpoints__Rest__Protocols: Http1
+      ConnectionStrings__Database: Data Source=/app/data/discountdb
+    depends_on:
+      <<: *depends-platform
+    ports: ["6002:8080", "6008:8081"]
+    volumes: [discount_data:/app/data]
+    networks: [services-network, messaging-network, observability-network]
+
+  ordering.api:
+    image: ${DOCKER_REGISTRY-}orderingapi
+    build: { context: ., dockerfile: Services/Ordering/Ordering.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=orderdb;Database=orderDb;User Id=sa;Password=${MSSQL_SA_PASSWORD};Encrypt=False;TrustServerCertificate=True
+    depends_on:
+      <<: *depends-platform
+      orderdb: { condition: service_healthy }
+    ports: ["6003:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  inventory.api:
+    image: ${DOCKER_REGISTRY-}inventoryapi
+    build: { context: ., dockerfile: Services/Inventory/Inventory.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=inventorydb;Port=5432;Database=InventoryDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    depends_on:
+      <<: *depends-platform
+      inventorydb: { condition: service_healthy }
+    ports: ["6006:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  loyalty.api:
+    image: ${DOCKER_REGISTRY-}loyaltyapi
+    build: { context: ., dockerfile: Services/Loyalty/Loyalty.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=loyaltydb;Port=5432;Database=LoyaltyDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    depends_on:
+      <<: *depends-platform
+      loyaltydb: { condition: service_healthy }
+    ports: ["6007:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  customer.api:
+    image: ${DOCKER_REGISTRY-}customerapi
+    build: { context: ., dockerfile: Services/Customer/Customer.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=servicesdb;Port=5432;Database=CustomerDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      ServiceUrls__Catalog: http://catalog.api:8080
+    depends_on:
+      <<: *depends-platform
+      servicesdb: { condition: service_healthy }
+    ports: ["6009:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  review.api:
+    image: ${DOCKER_REGISTRY-}reviewapi
+    build: { context: ., dockerfile: Services/Review/Review.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=servicesdb;Port=5432;Database=ReviewDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    depends_on:
+      <<: *depends-platform
+      servicesdb: { condition: service_healthy }
+    ports: ["6010:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  shipping.api:
+    image: ${DOCKER_REGISTRY-}shippingapi
+    build: { context: ., dockerfile: Services/Shipping/Shipping.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=servicesdb;Port=5432;Database=ShippingDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+    depends_on:
+      <<: *depends-platform
+      servicesdb: { condition: service_healthy }
+    ports: ["6011:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  notification.api:
+    image: ${DOCKER_REGISTRY-}notificationapi
+    build: { context: ., dockerfile: Services/Notification/Notification.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=servicesdb;Port=5432;Database=NotificationDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      Email__SmtpHost: mailpit
+      Email__SmtpPort: "1025"
+      Email__From: orders@eshop.local
+      Email__ShopUrl: http://localhost:6005
+    depends_on:
+      <<: *depends-platform
+      servicesdb: { condition: service_healthy }
+      mailpit: { condition: service_started }
+    ports: ["6012:8080"]
+    networks: [db-network, messaging-network, services-network, observability-network]
+
+  # Accounts: register, sign-in, tokens (ASP.NET Core Identity)
+  identity.api:
+    image: ${DOCKER_REGISTRY-}identityapi
+    build: { context: ., dockerfile: Services/Identity/Identity.Api/Dockerfile }
+    environment:
+      <<: *app-env
+      ConnectionStrings__Database: Server=servicesdb;Port=5432;Database=IdentityDb;User Id=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}
+      # Password for the demo users swn / admin (Development only)
+      Seed__DemoPassword: ${DEMO_USER_PASSWORD:?set in .env}
+    depends_on:
+      servicesdb: { condition: service_healthy }
+      seq: { condition: service_started }
+    ports: ["6013:8080"]
+    networks: [db-network, services-network, observability-network]
+
+  # ── Gateway & web ─────────────────────────────────────────────────────────
+  yarpapigateway:
+    image: ${DOCKER_REGISTRY-}yarpapigateway
+    build: { context: ., dockerfile: ApiGateways/YarpApiGateway/Dockerfile }
+    environment:
+      <<: *app-env
+    depends_on:
+      - catalog.api
+      - basket.api
+      - ordering.api
+      - inventory.api
+      - loyalty.api
+      - discount.grpc
+      - customer.api
+      - review.api
+      - shipping.api
+      - notification.api
+      - identity.api
+    ports: ["6004:8080"]
+    networks: [services-network, frontend-network, observability-network]
+
+  shopping.web:
+    image: ${DOCKER_REGISTRY-}shoppingweb
+    build: { context: ., dockerfile: WebApps/Shopping.Web/Dockerfile }
+    container_name: shopping.web
+    environment:
+      <<: *app-env
+      ApiSettings__GatewayAddress: http://yarpapigateway:8080
+      DataProtection__KeysPath: /app/data/keys
+    volumes:
+      # Cookie encryption keys survive container restarts
+      - web_keys:/app/data
+    depends_on:
+      yarpapigateway: { condition: service_started }
+    ports: ["6005:8080"]
+    networks: [frontend-network, observability-network]
+
+volumes:
+  postgres_catalog:
+  postgres_basket:
+  postgres_inventory:
+  postgres_loyalty:
+  postgres_services:
+  mssql_orders:
+  discount_data:
+  seq_data:
+  web_keys:
+
+networks:
+  db-network:
+    name: eshop-db-network
+  cache-network:
+    name: eshop-cache-network
+  messaging-network:
+    name: eshop-messaging-network
+  services-network:
+    name: eshop-services-network
+  frontend-network:
+    name: eshop-frontend-network
+  observability-network:
+    name: eshop-observability-network

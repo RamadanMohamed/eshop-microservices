@@ -1,0 +1,12 @@
+@model ProductModel
+@if (Model.IsOnSale)
+{
+    <span class="inline-flex items-baseline gap-2">
+        <span class="price-sale">$@Model.CurrentPrice.ToString("0.00")</span>
+        <del class="price-was">$@Model.Price.ToString("0.00")</del>
+    </span>
+}
+else
+{
+    <span class="price">$@Model.CurrentPrice.ToString("0.00")</span>
+}

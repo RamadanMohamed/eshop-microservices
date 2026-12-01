@@ -1,0 +1,138 @@
+@using Shopping.Web.Models.Shipping
+@model OrderModel
+@{
+    ViewData["Title"] = "Order details";
+    var shipment = ViewBag.Shipment as ShipmentModel;
+    var names = ViewBag.ProductNames as Dictionary<Guid, string> ?? new();
+    var steps = new[] { (OrderStatus.Pending, "Placed"), (OrderStatus.Paid, "Paid"), (OrderStatus.Shipped, "Shipped"), (OrderStatus.Completed, "Delivered") };
+    int Rank(OrderStatus s) => s switch
+    {
+        OrderStatus.Pending => 0, OrderStatus.Paid => 1, OrderStatus.Shipped => 2,
+        OrderStatus.Completed or OrderStatus.PartiallyReturned or OrderStatus.Returned => 3, _ => -1
+    };
+    var rank = Rank(Model.Status);
+    var number = Model.Id.ToString()[..8].ToUpperInvariant();
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <a asp-controller="Order" asp-action="Index">Orders</a>
+        <span aria-current="page">#@number</span>
+    </nav>
+
+    <div class="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+            <h1 class="page-title">Order #@number</h1>
+            <p class="page-subtitle">Placed @Model.CreatedAt?.ToLocalTime().ToString("MMMM d, yyyy 'at' h:mm tt")</p>
+        </div>
+        <div class="flex gap-2">
+            @if (Model.CanReturn)
+            {
+                <a class="btn btn-secondary" asp-controller="Return" asp-action="Create" asp-route-orderId="@Model.Id"><icon name="return" class="size-4" /> Return items</a>
+            }
+            @if (Model.CanCancel)
+            {
+                <form asp-controller="Order" asp-action="Cancel" method="post" data-confirm="Cancel this order? You will be refunded.">
+                    <input type="hidden" name="orderId" value="@Model.Id" />
+                    <button type="submit" class="btn btn-danger-outline">Cancel order</button>
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (Model.Status == OrderStatus.Cancelled)
+    {
+        <div class="alert alert-danger"><icon name="x" class="size-5" /> Cancelled@(string.IsNullOrEmpty(Model.CancellationReason) ? "" : $": {Model.CancellationReason}")</div>
+    }
+    else
+    {
+        <!-- Progress -->
+        <div class="card card-body mb-8">
+            <ol class="grid grid-cols-4">
+                @for (var i = 0; i < steps.Length; i++)
+                {
+                    var (status, label) = steps[i];
+                    var done = Rank(status) <= rank;
+                    <li class="relative flex flex-col items-center text-center">
+                        @if (i > 0)
+                        {
+                            <span class="absolute top-4 right-1/2 h-0.5 w-full @(done ? "bg-brand-600" : "bg-zinc-200")" aria-hidden="true"></span>
+                        }
+                        <span class="relative grid size-8 place-items-center rounded-full @(done ? "bg-brand-600 text-white" : "border-2 border-zinc-200 bg-white text-zinc-300")">
+                            @if (done) { <icon name="check" class="size-4" /> } else { <span class="size-2 rounded-full bg-zinc-300"></span> }
+                        </span>
+                        <span class="mt-2 text-xs font-medium sm:text-sm @(done ? "text-zinc-900" : "text-zinc-400")">@label</span>
+                    </li>
+                }
+            </ol>
+            @if (Model.Status is OrderStatus.PartiallyReturned or OrderStatus.Returned)
+            {
+                <p class="mt-6 text-center"><span class="badge badge-yellow">@(Model.Status == OrderStatus.Returned ? "Returned" : "Partially returned")</span></p>
+            }
+        </div>
+    }
+
+    <div class="grid gap-8 lg:grid-cols-[1fr_22rem] lg:items-start">
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">Items</h2></div>
+            <ul class="divide-y divide-zinc-100 px-5 sm:px-6" role="list">
+                @foreach (var item in Model.OrderItems)
+                {
+                    <li class="flex items-center justify-between gap-4 py-4 text-sm">
+                        <div class="flex items-center gap-4">
+                            <span class="grid size-12 place-items-center rounded-lg bg-zinc-100 text-zinc-400"><icon name="box" class="size-6" /></span>
+                            <div>
+                                <a asp-controller="Product" asp-action="Detail" asp-route-productId="@item.ProductId" class="font-medium text-zinc-900 hover:text-brand-600">@names.GetValueOrDefault(item.ProductId, "Product")</a>
+                                <p class="text-xs text-zinc-500">Qty @item.Quantity · $@item.Price.ToString("0.00") each</p>
+                            </div>
+                        </div>
+                        <span class="font-medium tabular-nums">$@((item.Price * item.Quantity).ToString("0.00"))</span>
+                    </li>
+                }
+            </ul>
+            <dl class="space-y-3 border-t border-zinc-200 px-5 py-5 text-sm sm:px-6">
+                <div class="flex justify-between"><dt class="text-zinc-500">Subtotal</dt><dd class="tabular-nums">$@Model.SubTotal.ToString("0.00")</dd></div>
+                @if (Model.CouponDiscount > 0) { <div class="flex justify-between text-emerald-700"><dt>Coupon @Model.CouponCode</dt><dd class="tabular-nums">-$@Model.CouponDiscount.ToString("0.00")</dd></div> }
+                <div class="flex justify-between"><dt class="text-zinc-500">Shipping @(string.IsNullOrEmpty(Model.ShippingMethod) ? "" : $"({Model.ShippingMethod})")</dt><dd class="tabular-nums">$@Model.ShippingCost.ToString("0.00")</dd></div>
+                <div class="flex justify-between"><dt class="text-zinc-500">Tax</dt><dd class="tabular-nums">$@Model.TaxAmount.ToString("0.00")</dd></div>
+                @if (Model.LoyaltyDiscount > 0) { <div class="flex justify-between text-emerald-700"><dt>@Model.LoyaltyPointsToRedeem loyalty points</dt><dd class="tabular-nums">-$@Model.LoyaltyDiscount.ToString("0.00")</dd></div> }
+                <div class="flex justify-between border-t border-zinc-200 pt-4 text-base font-semibold"><dt>Total charged</dt><dd class="tabular-nums">$@Model.TotalPrice.ToString("0.00")</dd></div>
+            </dl>
+        </section>
+
+        <div class="space-y-6">
+            <section class="card card-body">
+                <h2 class="card-title flex items-center gap-2"><icon name="map-pin" class="size-5 text-zinc-400" /> Delivery address</h2>
+                <address class="mt-3 text-sm leading-6 text-zinc-600 not-italic">
+                    @Model.ShippingAddress.FirstName @Model.ShippingAddress.LastName<br />
+                    @Model.ShippingAddress.AddressLine<br />
+                    @Model.ShippingAddress.State @Model.ShippingAddress.ZipCode, @Model.ShippingAddress.Country
+                </address>
+            </section>
+
+            <section class="card card-body">
+                <h2 class="card-title flex items-center gap-2"><icon name="truck" class="size-5 text-zinc-400" /> Tracking</h2>
+                @if (shipment is null)
+                {
+                    <p class="mt-3 text-sm text-zinc-500">Not shipped yet. We'll email you when it's on its way.</p>
+                }
+                else
+                {
+                    <p class="mt-3 text-sm"><span class="font-semibold">@shipment.Carrier</span> · @shipment.TrackingNumber</p>
+                    <p class="mt-1"><span class="badge badge-blue">@shipment.Status</span></p>
+                    <ol class="mt-5 space-y-4 border-l-2 border-zinc-200 pl-5">
+                        @foreach (var e in shipment.Events.OrderByDescending(e => e.At))
+                        {
+                            <li class="relative text-sm">
+                                <span class="absolute top-1.5 -left-[27px] size-3 rounded-full border-2 border-white bg-brand-600" aria-hidden="true"></span>
+                                <p class="font-medium text-zinc-900">@e.Description</p>
+                                <p class="text-xs text-zinc-500">@e.At.ToLocalTime().ToString("MMM d, h:mm tt")@(string.IsNullOrEmpty(e.Location) ? "" : $" · {e.Location}")</p>
+                            </li>
+                        }
+                    </ol>
+                }
+            </section>
+        </div>
+    </div>
+</div>

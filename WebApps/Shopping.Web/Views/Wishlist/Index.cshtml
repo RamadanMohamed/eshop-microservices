@@ -1,0 +1,54 @@
+@using Shopping.Web.Models.Customer
+@model WishlistModel
+@{
+    ViewData["Title"] = "Wishlist";
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">Wishlist</span>
+    </nav>
+
+    <div class="mb-8">
+        <h1 class="page-title">Wishlist</h1>
+        <p class="page-subtitle">@Model.Items.Count saved item@(Model.Items.Count == 1 ? "" : "s")</p>
+    </div>
+
+    @if (TempData["WishlistMessage"] is string message) { <div class="alert alert-info"><icon name="heart" class="size-5" /> @message</div> }
+
+    @if (!Model.Items.Any())
+    {
+        <div class="rounded-3xl border border-dashed border-zinc-300 bg-white px-6 py-20 text-center">
+            <icon name="heart" class="mx-auto size-12 text-zinc-300" />
+            <h2 class="mt-4 text-lg font-semibold">Nothing saved yet</h2>
+            <p class="mt-1 text-sm text-zinc-500">Tap "Save to wishlist" on any product to keep it here.</p>
+            <a asp-controller="Product" asp-action="Index" class="btn btn-primary mt-6">Browse products</a>
+        </div>
+    }
+
+    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        @foreach (var item in Model.Items.OrderByDescending(i => i.AddedAt))
+        {
+            <article class="flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+                <a asp-controller="Product" asp-action="Detail" asp-route-productId="@item.ProductId" class="block aspect-square bg-zinc-100">
+                    <img class="size-full object-contain p-6 mix-blend-multiply" src="@Url.ProductImage(item.ImageFile)" alt="@item.ProductName" loading="lazy" />
+                </a>
+                <div class="flex flex-1 flex-col p-4">
+                    <h3 class="text-sm font-semibold"><a asp-controller="Product" asp-action="Detail" asp-route-productId="@item.ProductId" class="hover:text-brand-600">@item.ProductName</a></h3>
+                    <p class="mt-1 flex-1 text-sm text-zinc-500">Saved at $@item.Price.ToString("0.00")</p>
+                    <div class="mt-4 flex gap-2">
+                        <form asp-controller="Product" asp-action="AddToCart" method="post" class="flex-1">
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="btn btn-dark btn-sm btn-block"><icon name="cart" class="size-4" /> Add to cart</button>
+                        </form>
+                        <form asp-controller="Wishlist" asp-action="Remove" method="post">
+                            <input type="hidden" name="productId" value="@item.ProductId" />
+                            <button type="submit" class="btn btn-ghost btn-sm btn-icon text-zinc-400 hover:text-rose-600" aria-label="Remove @item.ProductName"><icon name="trash" class="size-4" /></button>
+                        </form>
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+</div>

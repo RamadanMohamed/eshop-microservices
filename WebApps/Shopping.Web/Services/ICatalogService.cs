@@ -1,0 +1,19 @@
+namespace Shopping.Web.Services;
+
+public interface ICatalogService
+{
+    [Get("/catalog-service/products")]
+    Task<GetProductsResponse> SearchProducts([Query] ProductSearchModel search);
+
+    [Get("/catalog-service/products?pageNumber={pageNumber}&pageSize={pageSize}")]
+    Task<GetProductsResponse> GetProducts(int? pageNumber = 1, int? pageSize = 12);
+
+    [Get("/catalog-service/products/{id}")]
+    Task<GetProductByIdResponse> GetProduct(Guid id);
+
+    [Get("/catalog-service/products/category/{category}")]
+    Task<GetProductByCategoryResponse> GetProductsByCategory(string category);
+
+    [Get("/catalog-service/categories")]
+    Task<GetCategoriesResponse> GetCategories(string? department = null, string? category = null);
+}

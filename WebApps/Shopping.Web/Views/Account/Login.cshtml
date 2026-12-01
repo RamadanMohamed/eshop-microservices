@@ -1,0 +1,38 @@
+@model Shopping.Web.Models.Account.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+
+<div class="flex min-h-[70vh] items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md">
+        <div class="text-center">
+            <span class="mx-auto grid size-12 place-items-center rounded-2xl bg-brand-600 text-white"><icon name="lock" class="size-6" /></span>
+            <h1 class="mt-6 text-2xl font-bold">Welcome back</h1>
+            <p class="mt-2 text-sm text-zinc-500">Sign in to your EShop account</p>
+        </div>
+
+        <div class="card card-body mt-8 sm:p-8">
+            <form asp-action="Login" method="post" class="space-y-5" data-once>
+                <input type="hidden" asp-for="ReturnUrl" />
+                <div asp-validation-summary="All"></div>
+                <div>
+                    <label asp-for="UserNameOrEmail" class="label"></label>
+                    <input asp-for="UserNameOrEmail" class="input" autocomplete="username" autofocus />
+                </div>
+                <div>
+                    <label asp-for="Password" class="label"></label>
+                    <input asp-for="Password" class="input" autocomplete="current-password" />
+                </div>
+                <label class="flex items-center gap-2 text-sm text-zinc-600">
+                    <input asp-for="RememberMe" class="checkbox" />
+                    @Html.DisplayNameFor(m => m.RememberMe)
+                </label>
+                <button type="submit" class="btn btn-primary btn-block" data-busy="Signing in…">Sign in</button>
+            </form>
+        </div>
+
+        <p class="mt-6 text-center text-sm text-zinc-500">
+            New to EShop? <a class="link" asp-action="Register" asp-route-returnUrl="@Model.ReturnUrl">Create an account</a>
+        </p>
+    </div>
+</div>

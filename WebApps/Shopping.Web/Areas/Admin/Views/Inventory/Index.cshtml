@@ -1,0 +1,38 @@
+@model PaginatedResult<InventoryItemModel>
+@{
+    ViewData["Title"] = "Stock";
+}
+
+<div class="page max-w-[96rem]">
+    <partial name="_AdminNav" />
+    <p class="mb-6 text-sm text-zinc-500">New catalog products get a stock record automatically. Receive stock with a positive number, write off with a negative one.</p>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Product</th><th class="num">On hand</th><th class="num">Reserved</th><th class="num">Available</th><th class="num">Reorder at</th><th>Adjust</th></tr></thead>
+            <tbody>
+                @foreach (var item in Model.Data)
+                {
+                    <tr class="@(item.IsLowStock ? "bg-amber-50/70" : "")">
+                        <td class="font-medium text-zinc-900">
+                            @item.ProductName
+                            @if (item.IsLowStock) { <span class="badge badge-yellow ml-2">Low</span> }
+                        </td>
+                        <td class="num">@item.OnHand</td>
+                        <td class="num">@item.Reserved</td>
+                        <td class="num font-semibold text-zinc-900">@item.Available</td>
+                        <td class="num">@item.ReorderLevel</td>
+                        <td>
+                            <form asp-action="Adjust" method="post" class="flex gap-1.5">
+                                <input type="hidden" name="productId" value="@item.ProductId" />
+                                <input name="quantityChange" type="number" class="input input-sm w-20" required placeholder="±0" aria-label="Quantity change for @item.ProductName" />
+                                <input name="reason" class="input input-sm w-56" placeholder="Reason (e.g. delivery #123)" required aria-label="Reason" />
+                                <button class="btn btn-primary btn-sm" type="submit">Apply</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

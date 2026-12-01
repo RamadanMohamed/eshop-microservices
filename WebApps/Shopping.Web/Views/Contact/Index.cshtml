@@ -1,0 +1,55 @@
+@{
+    ViewData["Title"] = "Contact";
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">Contact</span>
+    </nav>
+
+    <div class="mb-10 max-w-2xl">
+        <h1 class="page-title">Get in touch</h1>
+        <p class="page-subtitle">Questions about an order, a return or a product? We usually reply within one business day.</p>
+    </div>
+
+    <div class="grid gap-8 lg:grid-cols-[1fr_22rem]">
+        <div class="grid gap-4 sm:grid-cols-2">
+            <a asp-controller="Order" asp-action="Index" class="card card-body group hover:border-zinc-300">
+                <icon name="box" class="size-6 text-brand-600" />
+                <h2 class="mt-4 text-base font-semibold group-hover:text-brand-600">Where's my order?</h2>
+                <p class="mt-1 text-sm text-zinc-500">See the status and tracking of every order, or cancel one that hasn't shipped.</p>
+            </a>
+            <a asp-controller="Return" asp-action="Index" class="card card-body group hover:border-zinc-300">
+                <icon name="return" class="size-6 text-brand-600" />
+                <h2 class="mt-4 text-base font-semibold group-hover:text-brand-600">Returns &amp; refunds</h2>
+                <p class="mt-1 text-sm text-zinc-500">Return delivered items within 30 days and follow your refund.</p>
+            </a>
+            <a asp-controller="Loyalty" asp-action="Index" class="card card-body group hover:border-zinc-300">
+                <icon name="gift" class="size-6 text-brand-600" />
+                <h2 class="mt-4 text-base font-semibold group-hover:text-brand-600">Rewards points</h2>
+                <p class="mt-1 text-sm text-zinc-500">Check your balance, tier and points history.</p>
+            </a>
+            <a asp-controller="Account" asp-action="Profile" class="card card-body group hover:border-zinc-300">
+                <icon name="user" class="size-6 text-brand-600" />
+                <h2 class="mt-4 text-base font-semibold group-hover:text-brand-600">Account &amp; addresses</h2>
+                <p class="mt-1 text-sm text-zinc-500">Update your details, password and saved addresses.</p>
+            </a>
+        </div>
+
+        <aside class="space-y-4">
+            <div class="card card-body flex gap-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><icon name="mail" class="size-5" /></span>
+                <div><p class="text-sm font-semibold">Email</p><a href="mailto:support@eshop.example" class="link text-sm">support@eshop.example</a></div>
+            </div>
+            <div class="card card-body flex gap-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><icon name="phone" class="size-5" /></span>
+                <div><p class="text-sm font-semibold">Phone</p><p class="text-sm text-zinc-500">Mon–Fri, 9:00–17:00</p></div>
+            </div>
+            <div class="card card-body flex gap-4">
+                <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-50 text-brand-600"><icon name="map-pin" class="size-5" /></span>
+                <div><p class="text-sm font-semibold">Returns address</p><p class="text-sm text-zinc-500">Shown on your return label once a return is approved.</p></div>
+            </div>
+        </aside>
+    </div>
+</div>

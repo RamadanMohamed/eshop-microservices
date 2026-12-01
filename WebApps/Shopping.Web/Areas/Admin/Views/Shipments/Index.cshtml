@@ -1,0 +1,52 @@
+@model List<ShipmentModel>
+@{
+    ViewData["Title"] = "Shipments";
+}
+
+<div class="page max-w-[96rem]">
+    <partial name="_AdminNav" />
+    <p class="mb-6 text-sm text-zinc-500">Carrier updates normally arrive from the carrier's webhook; this form records them by hand. "Delivered" completes the order.</p>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Order</th><th>Carrier</th><th>Tracking</th><th>Status</th><th>Last update</th><th>Add update</th></tr></thead>
+            <tbody>
+                @foreach (var s in Model)
+                {
+                    var last = s.Events.OrderByDescending(e => e.At).FirstOrDefault();
+                    <tr>
+                        <td><span class="font-mono text-xs font-semibold">#@s.Id.ToString()[..8].ToUpperInvariant()</span></td>
+                        <td>@s.Carrier</td>
+                        <td class="font-mono text-xs">@s.TrackingNumber</td>
+                        <td><span class="badge @(s.Status == ShipmentStatus.Delivered ? "badge-green" : "badge-blue")">@s.Status</span></td>
+                        <td class="text-xs">
+                            @if (last is not null)
+                            {
+                                <p class="text-zinc-900">@last.Description</p>
+                                <p class="text-zinc-500">@last.At.ToLocalTime().ToString("MMM d, h:mm tt")</p>
+                            }
+                        </td>
+                        <td>
+                            @if (s.Status != ShipmentStatus.Delivered)
+                            {
+                                <form asp-action="Track" method="post" class="flex flex-wrap gap-1.5">
+                                    <input type="hidden" name="orderId" value="@s.Id" />
+                                    <select name="status" class="select input-sm w-36" aria-label="Status">
+                                        @foreach (var st in Enum.GetValues<ShipmentStatus>().Where(x => x != ShipmentStatus.LabelCreated))
+                                        {
+                                            <option value="@st">@st</option>
+                                        }
+                                    </select>
+                                    <input name="description" class="input input-sm w-40" placeholder="Description" required aria-label="Description" />
+                                    <input name="location" class="input input-sm w-28" placeholder="Location" aria-label="Location" />
+                                    <button class="btn btn-primary btn-sm" type="submit">Add</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Any()) { <tr><td colspan="6" class="py-10 text-center text-zinc-500">No shipments yet.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

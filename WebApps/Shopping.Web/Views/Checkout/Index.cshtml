@@ -1,0 +1,232 @@
+@using Shopping.Web.Models.Customer
+@using Shopping.Web.Models.Shipping
+@model ShoppingCartModel
+@{
+    ViewData["Title"] = "Checkout";
+    var loyalty = ViewBag.Loyalty as LoyaltyAccountModel;
+    var profile = ViewBag.Profile as CustomerProfileModel;
+    var address = ViewBag.Address as SavedAddressModel;
+    var totals = ViewBag.Totals as CheckoutTotalsModel;
+    var totalsError = ViewBag.TotalsError as string;
+    var email = ViewBag.Email as string;
+    // Values typed before a failed submit win over the saved address
+    var posted = ViewBag.Posted as BasketCheckoutModel;
+    string? Field(string? typed, string? saved) => string.IsNullOrEmpty(typed) ? saved : typed;
+    var firstName = Field(posted?.FirstName, address?.FirstName);
+    var lastName = Field(posted?.LastName, address?.LastName);
+    var addressLine = Field(posted?.AddressLine, address?.AddressLine);
+    var country = Field(posted?.Country, address?.Country);
+    var state = Field(posted?.State, address?.State);
+    var zip = Field(posted?.ZipCode, address?.ZipCode);
+    email = Field(posted?.EmailAddress, email);
+    const decimal pointValue = 0.01m;
+    var payable = totals?.Total ?? Model.TotalPrice;
+    var maxPoints = loyalty is null ? 0 : Math.Min(loyalty.PointsBalance, (int)Math.Floor(payable / pointValue));
+    var countries = new[] { "United States", "Canada", "UK" };
+    var paymentMethod = posted?.PaymentMethod ?? 1;
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <a asp-controller="Cart" asp-action="Index">Cart</a>
+        <span aria-current="page">Checkout</span>
+    </nav>
+
+    <h1 class="page-title">Checkout</h1>
+
+    <div class="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem] lg:items-start">
+        <div class="space-y-8">
+            <div asp-validation-summary="All"></div>
+
+            <!-- Saved address picker -->
+            <section class="card card-body">
+                <h2 class="section-title flex items-center gap-2"><icon name="map-pin" class="size-5 text-zinc-400" /> Delivery address</h2>
+                @if (profile?.Addresses.Count > 0)
+                {
+                    <form method="get" asp-action="Index" class="mt-4 flex flex-wrap items-end gap-3">
+                        <div class="min-w-64 flex-1">
+                            <label for="addressId" class="label">Ship to a saved address</label>
+                            <select id="addressId" name="addressId" class="select" onchange="this.form.submit()">
+                                @foreach (var a in profile.Addresses)
+                                {
+                                    <option value="@a.Id" selected="@(a.Id == address?.Id)">@a.Label: @a.AddressLine, @a.State, @a.Country</option>
+                                }
+                            </select>
+                        </div>
+                        <noscript><button type="submit" class="btn btn-secondary">Use</button></noscript>
+                        <a asp-controller="Account" asp-action="Profile" class="link text-sm">Manage addresses</a>
+                    </form>
+                }
+                else
+                {
+                    <div class="alert alert-info mt-4 mb-0">
+                        <icon name="info" class="size-5" />
+                        <p>You have no saved address yet. <a class="link" asp-controller="Account" asp-action="Profile">Add one in your account</a> to see delivery options and tax, or fill in the form below (cheapest delivery is used).</p>
+                    </div>
+                }
+                @if (totalsError is not null)
+                {
+                    <div class="alert alert-warning mt-4 mb-0"><icon name="warning" class="size-5" /> @totalsError</div>
+                }
+            </section>
+
+            <form asp-controller="Checkout" asp-action="Checkout" method="post" class="space-y-8" data-once>
+                <section class="card card-body">
+                    <h2 class="section-title">Contact &amp; shipping</h2>
+                    <div class="mt-6 grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="firstName" class="label">First name</label>
+                            <input name="FirstName" type="text" class="input" id="firstName" value="@firstName" required maxlength="50" autocomplete="given-name">
+                        </div>
+                        <div>
+                            <label for="lastName" class="label">Last name</label>
+                            <input name="LastName" type="text" class="input" id="lastName" value="@lastName" required maxlength="50" autocomplete="family-name">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="email" class="label">Email</label>
+                            <input name="EmailAddress" type="email" class="input" id="email" value="@email" required autocomplete="email">
+                            <p class="hint">We'll send order and delivery updates here.</p>
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="address" class="label">Address</label>
+                            <input name="AddressLine" type="text" class="input" id="address" value="@addressLine" required maxlength="180" autocomplete="street-address">
+                        </div>
+                        <div>
+                            <label for="country" class="label">Country</label>
+                            <select name="Country" class="select" id="country" required autocomplete="country-name">
+                                <option value="">Choose…</option>
+                                @foreach (var c in countries)
+                                {
+                                    <option value="@c" selected="@(c == country)">@c</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-5">
+                            <div>
+                                <label for="state" class="label">State / province</label>
+                                <input name="State" class="input" id="state" value="@state" required maxlength="50" autocomplete="address-level1">
+                            </div>
+                            <div>
+                                <label for="zip" class="label">Zip</label>
+                                <input name="ZipCode" type="text" class="input" id="zip" value="@zip" required maxlength="5" autocomplete="postal-code">
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                @if (totals is not null)
+                {
+                    <section class="card card-body">
+                        <h2 class="section-title flex items-center gap-2"><icon name="truck" class="size-5 text-zinc-400" /> Delivery method</h2>
+                        <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                            @foreach (var option in totals.ShippingOptions)
+                            {
+                                <label class="relative flex cursor-pointer items-start gap-3 rounded-xl border border-zinc-200 p-4 hover:border-zinc-300 has-checked:border-brand-600 has-checked:ring-1 has-checked:ring-brand-600">
+                                    <input id="ship-@option.Code" name="ShippingMethod" type="radio" value="@option.Code" class="radio mt-0.5"
+                                           checked="@(option.Code == totals.Shipping.Code)"
+                                           onchange="window.location='@Url.Action("Index", new { addressId = address?.Id })&shippingMethod=' + this.value">
+                                    <span class="flex-1">
+                                        <span class="block text-sm font-semibold">@option.Name</span>
+                                        <span class="block text-xs text-zinc-500">@option.MinDays–@option.MaxDays business days</span>
+                                    </span>
+                                    <span class="text-sm font-semibold tabular-nums">@(option.Cost == 0 ? "Free" : "$" + option.Cost.ToString("0.00"))</span>
+                                </label>
+                            }
+                        </div>
+                    </section>
+                }
+
+                @if (loyalty is not null && maxPoints >= 100)
+                {
+                    <section class="card card-body">
+                        <h2 class="section-title flex items-center gap-2"><icon name="gift" class="size-5 text-zinc-400" /> Use loyalty points</h2>
+                        <p class="mt-1 text-sm text-zinc-500">You have @loyalty.PointsBalance points (worth $@loyalty.PointsValue.ToString("0.00")). 100 points = $1.00, minimum 100.</p>
+                        <div class="mt-4 max-w-xs">
+                            <label for="points" class="label">Points to redeem (0 – @maxPoints)</label>
+                            <input name="LoyaltyPointsToRedeem" type="number" class="input" id="points" min="0" max="@maxPoints" step="1" value="@(posted?.LoyaltyPointsToRedeem ?? 0)">
+                            <p class="hint">Leave at 0 to keep your points.</p>
+                        </div>
+                    </section>
+                }
+
+                <section class="card card-body">
+                    <h2 class="section-title flex items-center gap-2"><icon name="card" class="size-5 text-zinc-400" /> Payment</h2>
+                    <div class="mt-4 flex gap-3">
+                        <label class="flex flex-1 cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 p-4 has-checked:border-brand-600 has-checked:ring-1 has-checked:ring-brand-600">
+                            <input id="credit" name="PaymentMethod" type="radio" value="1" class="radio" checked="@(paymentMethod == 1)" required>
+                            <span class="text-sm font-semibold">Credit card</span>
+                        </label>
+                        <label class="flex flex-1 cursor-pointer items-center gap-3 rounded-xl border border-zinc-200 p-4 has-checked:border-brand-600 has-checked:ring-1 has-checked:ring-brand-600">
+                            <input id="debit" name="PaymentMethod" type="radio" value="2" class="radio" checked="@(paymentMethod == 2)" required>
+                            <span class="text-sm font-semibold">Debit card</span>
+                        </label>
+                    </div>
+                    <div class="mt-6 grid gap-5 sm:grid-cols-4">
+                        <div class="sm:col-span-4">
+                            <label for="cc-name" class="label">Name on card</label>
+                            <input name="CardName" type="text" class="input" id="cc-name" value="@posted?.CardName" required autocomplete="cc-name">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label for="cc-number" class="label">Card number</label>
+                            <input name="CardNumber" type="text" class="input" id="cc-number" required inputmode="numeric" autocomplete="cc-number" maxlength="23" placeholder="1234 1234 1234 1234">
+                        </div>
+                        <div>
+                            <label for="cc-expiration" class="label">Expiration</label>
+                            <input name="Expiration" type="text" class="input" id="cc-expiration" placeholder="MM/YY" required autocomplete="cc-exp">
+                        </div>
+                        <div>
+                            <label for="cc-cvv" class="label">CVV</label>
+                            <input name="CVV" type="text" class="input" id="cc-cvv" required inputmode="numeric" maxlength="3" autocomplete="cc-csc">
+                        </div>
+                    </div>
+                    <p class="hint mt-4">Test payments: a card number ending in 0000 is declined.</p>
+                </section>
+
+                <button class="btn btn-primary btn-lg btn-block" type="submit" data-busy="Placing your order…">
+                    <icon name="lock" class="size-5" /> Place order · $@payable.ToString("0.00")
+                </button>
+            </form>
+        </div>
+
+        <!-- Order summary -->
+        <aside class="card lg:sticky lg:top-24">
+            <div class="card-header">
+                <h2 class="card-title">Your order</h2>
+                <span class="badge badge-gray">@Model.Items.Sum(i => i.Quantity) item(s)</span>
+            </div>
+            <ul class="divide-y divide-zinc-100 px-5 sm:px-6" role="list">
+                @foreach (var item in Model.Items)
+                {
+                    <li class="flex justify-between gap-4 py-3 text-sm">
+                        <div>
+                            <p class="font-medium text-zinc-900">@item.ProductName</p>
+                            <p class="text-xs text-zinc-500">@item.Color · Qty @item.Quantity</p>
+                        </div>
+                        <span class="tabular-nums">$@((item.UnitPrice * item.Quantity).ToString("0.00"))</span>
+                    </li>
+                }
+            </ul>
+            <dl class="space-y-3 border-t border-zinc-200 px-5 py-5 text-sm sm:px-6">
+                <div class="flex justify-between"><dt class="text-zinc-500">Subtotal</dt><dd class="tabular-nums">$@Model.SubTotal.ToString("0.00")</dd></div>
+                @if (!string.IsNullOrEmpty(Model.CouponCode))
+                {
+                    <div class="flex justify-between text-emerald-700"><dt>Coupon @Model.CouponCode</dt><dd class="tabular-nums">-$@Model.CouponDiscount.ToString("0.00")</dd></div>
+                }
+                @if (totals is not null)
+                {
+                    <div class="flex justify-between"><dt class="text-zinc-500">Shipping (@totals.Shipping.Name)</dt><dd class="tabular-nums">@(totals.Shipping.Cost == 0 ? "Free" : "$" + totals.Shipping.Cost.ToString("0.00"))</dd></div>
+                    <div class="flex justify-between"><dt class="text-zinc-500">Tax (@totals.TaxJurisdiction@(totals.TaxRate > 0 ? $", {totals.TaxRate:P2}" : ""))</dt><dd class="tabular-nums">$@totals.TaxAmount.ToString("0.00")</dd></div>
+                }
+                else
+                {
+                    <div class="flex justify-between"><dt class="text-zinc-500">Shipping &amp; tax</dt><dd class="text-zinc-500">Needs an address</dd></div>
+                }
+                <div class="flex justify-between border-t border-zinc-200 pt-4 text-base font-semibold"><dt>Total</dt><dd class="tabular-nums">$@payable.ToString("0.00")</dd></div>
+            </dl>
+            <div class="border-t border-zinc-200 p-5 sm:p-6">
+                <partial name="_CouponForm" model="@Model" view-data='new ViewDataDictionary(ViewData) { { "ReturnTo", "Checkout" } }' />
+            </div>
+        </aside>
+    </div>
+</div>

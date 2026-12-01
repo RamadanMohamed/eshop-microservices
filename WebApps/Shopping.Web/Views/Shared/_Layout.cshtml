@@ -1,0 +1,213 @@
+@inject ICategoryMenu CategoryMenu
+@{
+    var departments = await CategoryMenu.GetDepartments();
+    var controller = ViewContext.RouteData.Values["controller"] as string;
+    var area = ViewContext.RouteData.Values["area"] as string;
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var isAdmin = User.IsInRole("admin");
+    var nav = new[]
+    {
+        ("Shop", "Product", "Index"),
+        ("Orders", "Order", "Index"),
+        ("Returns", "Return", "Index"),
+        ("Rewards", "Loyalty", "Index"),
+        ("Contact", "Contact", "Index")
+    };
+    string NavClass(string c) => area is null && controller == c
+        ? "text-zinc-900 after:absolute after:inset-x-3 after:-bottom-[17px] after:h-0.5 after:bg-brand-600"
+        : "text-zinc-500 hover:text-zinc-900";
+}
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#18181b" />
+    <title>@ViewData["Title"] · EShop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="flex min-h-full flex-col">
+    <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow">Skip to content</a>
+
+    <div class="bg-zinc-900 px-4 py-2 text-center text-xs font-medium text-zinc-100">
+        New here? Use code <span class="font-semibold text-white">WELCOME10</span> at checkout.
+    </div>
+
+    <header class="sticky top-0 z-40 border-b border-zinc-200 bg-white/90 backdrop-blur">
+        <div class="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4 sm:px-6 lg:px-8">
+            <!-- Mobile menu -->
+            <details class="menu lg:hidden" data-menu>
+                <summary class="btn btn-ghost btn-icon -ml-2" aria-label="Open menu"><icon name="menu" class="size-6" /></summary>
+                <div class="menu-panel left-0 right-auto w-72">
+                    <form asp-area="" asp-controller="Product" asp-action="Index" method="get" class="p-1.5" role="search">
+                        <input type="search" name="search" class="input" placeholder="Search products" maxlength="100" aria-label="Search products">
+                    </form>
+                    @if (departments.Count > 0)
+                    {
+                        <p class="px-3 pt-2 pb-1 text-xs font-semibold tracking-wide text-zinc-400 uppercase">Shop by department</p>
+                        @foreach (var d in departments)
+                        {
+                            <a class="menu-item" asp-area="" asp-controller="Product" asp-action="Index" asp-route-department="@d.Name">
+                                <icon name="@d.IconName" class="size-4 text-zinc-400" /> @d.Name
+                            </a>
+                        }
+                        <div class="my-1.5 border-t border-zinc-100"></div>
+                    }
+                    @foreach (var (label, c, a) in nav)
+                    {
+                        <a class="menu-item" asp-area="" asp-controller="@c" asp-action="@a">@label</a>
+                    }
+                    @if (isAdmin)
+                    {
+                        <a class="menu-item text-brand-700" asp-area="Admin" asp-controller="Dashboard" asp-action="Index"><icon name="dashboard" class="size-4" /> Back office</a>
+                    }
+                </div>
+            </details>
+
+            <a asp-area="" asp-controller="Home" asp-action="Index" class="flex items-center gap-2 text-lg font-bold tracking-tight text-zinc-900">
+                <span class="grid size-8 place-items-center rounded-lg bg-brand-600 text-white"><icon name="cart" class="size-5" /></span>
+                EShop
+            </a>
+
+            <nav class="ml-6 hidden items-center gap-1 lg:flex" aria-label="Main">
+                @if (departments.Count > 0)
+                {
+                    @* "static" so the panel is positioned against the (sticky) header and centred under it *@
+                    <details class="menu static" data-menu>
+                        <summary class="flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-100">
+                            <icon name="menu" class="size-4" /> Categories <icon name="chevron-down" class="size-4 text-zinc-400" />
+                        </summary>
+                        <div class="menu-panel top-full right-auto left-1/2 mt-0 w-[min(60rem,calc(100vw-2rem))] -translate-x-1/2 p-6">
+                            <div class="grid grid-cols-4 gap-x-6 gap-y-6">
+                                @foreach (var d in departments)
+                                {
+                                    <div>
+                                        <a asp-area="" asp-controller="Product" asp-action="Index" asp-route-department="@d.Name"
+                                           class="flex items-center gap-2 text-sm font-semibold text-zinc-900 hover:text-brand-600">
+                                            <span class="grid size-7 place-items-center rounded-lg bg-brand-50 text-brand-600"><icon name="@d.IconName" class="size-4" /></span>
+                                            @d.Name
+                                        </a>
+                                        <ul class="mt-2 space-y-1 pl-9">
+                                            @foreach (var c in d.Categories)
+                                            {
+                                                <li><a asp-area="" asp-controller="Product" asp-action="Index" asp-route-department="@d.Name" asp-route-category="@c.Name"
+                                                       class="text-sm text-zinc-500 hover:text-zinc-900">@c.Name</a></li>
+                                            }
+                                        </ul>
+                                    </div>
+                                }
+                            </div>
+                            <div class="mt-6 flex items-center justify-between border-t border-zinc-100 pt-4 text-sm">
+                                <a asp-area="" asp-controller="Product" asp-action="Index" class="link">Browse all products →</a>
+                                <a asp-area="" asp-controller="Product" asp-action="Index" asp-route-onSale="true" class="font-medium text-rose-600 hover:text-rose-700">Today's deals</a>
+                            </div>
+                        </div>
+                    </details>
+                }
+                @foreach (var (label, c, a) in nav)
+                {
+                    var wideOnly = c is "Return" or "Contact" ? "hidden xl:block" : "";
+                    <a class="relative rounded-md px-3 py-2 text-sm font-medium @NavClass(c) @wideOnly" asp-area="" asp-controller="@c" asp-action="@a">@label</a>
+                }
+                @if (isAdmin)
+                {
+                    <a class="relative rounded-md px-3 py-2 text-sm font-medium @(area == "Admin" ? "text-brand-700" : "text-brand-600 hover:text-brand-700")"
+                       asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Back office</a>
+                }
+            </nav>
+
+            <div class="ml-auto flex items-center gap-2">
+                <form asp-area="" asp-controller="Product" asp-action="Index" method="get" class="relative hidden md:block lg:hidden xl:block" role="search">
+                    <icon name="search" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-zinc-400" />
+                    <input type="search" name="search" class="input w-56 rounded-full bg-zinc-50 pl-9 xl:w-64" placeholder="Search products" maxlength="100" aria-label="Search products">
+                </form>
+                <a asp-area="" asp-controller="Product" asp-action="Index" class="btn btn-ghost btn-icon hidden lg:inline-flex xl:hidden" aria-label="Search products"><icon name="search" class="size-6" /></a>
+
+                <a asp-area="" asp-controller="Wishlist" asp-action="Index" class="btn btn-ghost btn-icon hidden sm:inline-flex" aria-label="Wishlist"><icon name="heart" class="size-6" /></a>
+                <a asp-area="" asp-controller="Cart" asp-action="Index" class="btn btn-ghost btn-icon" aria-label="Cart"><icon name="cart" class="size-6" /></a>
+
+                @if (signedIn)
+                {
+                    <details class="menu" data-menu>
+                        <summary class="flex items-center gap-2 rounded-full py-1 pr-2 pl-1 hover:bg-zinc-100">
+                            <span class="grid size-8 place-items-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700 uppercase">@(User.Identity!.Name?.FirstOrDefault())</span>
+                            <span class="hidden max-w-28 truncate text-sm font-medium sm:block">@User.Identity.Name</span>
+                            <icon name="chevron-down" class="hidden size-4 text-zinc-400 sm:block" />
+                        </summary>
+                        <div class="menu-panel">
+                            <div class="border-b border-zinc-100 px-3 pt-1 pb-2.5 text-xs text-zinc-500">Signed in as <span class="font-semibold text-zinc-800">@User.Identity.Name</span></div>
+                            <a class="menu-item mt-1" asp-area="" asp-controller="Account" asp-action="Profile"><icon name="user" class="size-4" /> My account</a>
+                            <a class="menu-item" asp-area="" asp-controller="Order" asp-action="Index"><icon name="box" class="size-4" /> Orders</a>
+                            <a class="menu-item" asp-area="" asp-controller="Wishlist" asp-action="Index"><icon name="heart" class="size-4" /> Wishlist</a>
+                            <a class="menu-item" asp-area="" asp-controller="Loyalty" asp-action="Index"><icon name="gift" class="size-4" /> Rewards</a>
+                            <form asp-area="" asp-controller="Account" asp-action="Logout" method="post" class="mt-1 border-t border-zinc-100 pt-1">
+                                <button type="submit" class="menu-item"><icon name="logout" class="size-4" /> Sign out</button>
+                            </form>
+                        </div>
+                    </details>
+                }
+                else
+                {
+                    <a class="btn btn-ghost hidden sm:inline-flex" asp-area="" asp-controller="Account" asp-action="Login">Sign in</a>
+                    <a class="btn btn-dark" asp-area="" asp-controller="Account" asp-action="Register">Create account</a>
+                }
+            </div>
+        </div>
+    </header>
+
+    <main id="main" class="flex-1">
+        @RenderBody()
+    </main>
+
+    <footer class="mt-16 bg-zinc-900 text-zinc-400">
+        <div class="mx-auto grid max-w-7xl gap-10 px-4 py-14 sm:px-6 md:grid-cols-4 lg:px-8">
+            <div>
+                <a asp-area="" asp-controller="Home" asp-action="Index" class="flex items-center gap-2 text-lg font-bold text-white">
+                    <span class="grid size-8 place-items-center rounded-lg bg-brand-600"><icon name="cart" class="size-5" /></span>
+                    EShop
+                </a>
+                <p class="mt-4 text-sm leading-6">Everyday tech, delivered. Free returns within 30 days of delivery.</p>
+            </div>
+            <div>
+                <h2 class="text-sm font-semibold text-white">Shop</h2>
+                <ul class="mt-4 space-y-2.5 text-sm">
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Product" asp-action="Index">All products</a></li>
+                    @foreach (var d in departments)
+                    {
+                        <li><a class="hover:text-white" asp-area="" asp-controller="Product" asp-action="Index" asp-route-department="@d.Name">@d.Name</a></li>
+                    }
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Product" asp-action="Index" asp-route-onSale="true">On sale</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2 class="text-sm font-semibold text-white">Your account</h2>
+                <ul class="mt-4 space-y-2.5 text-sm">
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Order" asp-action="Index">Orders</a></li>
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Return" asp-action="Index">Returns</a></li>
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Wishlist" asp-action="Index">Wishlist</a></li>
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Loyalty" asp-action="Index">Rewards</a></li>
+                </ul>
+            </div>
+            <div>
+                <h2 class="text-sm font-semibold text-white">Help</h2>
+                <ul class="mt-4 space-y-2.5 text-sm">
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Contact" asp-action="Index">Contact us</a></li>
+                    <li><a class="hover:text-white" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="border-t border-zinc-800">
+            <div class="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs sm:flex-row sm:justify-between sm:px-6 lg:px-8">
+                <p>© @DateTime.UtcNow.Year EShop. All rights reserved.</p>
+                <p class="flex items-center gap-1.5"><icon name="lock" class="size-4" /> Secure checkout</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

@@ -1,0 +1,68 @@
+@model LoyaltyPageModel
+@{
+    ViewData["Title"] = "Rewards";
+    var account = Model.Account;
+    var progress = account.PointsToNextTier > 0
+        ? (int)Math.Round(100.0 * account.LifetimePoints / (account.LifetimePoints + account.PointsToNextTier))
+        : 100;
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">Rewards</span>
+    </nav>
+
+    <div class="mb-8">
+        <h1 class="page-title">EShop Rewards</h1>
+        <p class="page-subtitle">Earn 1 point per $1 when an order is delivered (Silver 1.25×, Gold 1.5×). Spend them at checkout: 100 points = $1.00.</p>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-3">
+        <div class="relative overflow-hidden rounded-2xl bg-zinc-900 p-6 text-white md:col-span-1">
+            <div class="absolute -top-16 -right-16 size-48 rounded-full bg-brand-600/40 blur-2xl" aria-hidden="true"></div>
+            <p class="relative text-xs font-medium tracking-wide text-zinc-400 uppercase">Points balance</p>
+            <p class="relative mt-2 text-4xl font-bold tabular-nums">@account.PointsBalance.ToString("N0")</p>
+            <p class="relative mt-1 text-sm text-zinc-300">worth $@account.PointsValue.ToString("0.00")</p>
+            <span class="relative mt-6 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold"><icon name="sparkles" class="size-4" /> @account.Tier member</span>
+        </div>
+        <div class="stat">
+            <p class="stat-label">Earning rate</p>
+            <p class="stat-value">@account.EarnMultiplier.ToString("0.##")×</p>
+            <p class="mt-1 text-sm text-zinc-500">points per $1 at @account.Tier</p>
+        </div>
+        <div class="stat">
+            <p class="stat-label">Lifetime points</p>
+            <p class="stat-value">@account.LifetimePoints.ToString("N0")</p>
+            <div class="mt-3 h-2 overflow-hidden rounded-full bg-zinc-200"><div class="h-full rounded-full bg-brand-600" style="width:@progress%"></div></div>
+            <p class="mt-2 text-sm text-zinc-500">@(account.PointsToNextTier > 0 ? $"{account.PointsToNextTier:N0} more to the next tier" : "Top tier reached")</p>
+        </div>
+    </div>
+
+    <p class="mt-6 text-sm text-zinc-500">Points earned on returned items are taken back.</p>
+
+    <h2 class="section-title mt-12 mb-4">History</h2>
+    @if (!Model.Transactions.Any())
+    {
+        <div class="rounded-2xl border border-dashed border-zinc-300 bg-white px-6 py-12 text-center text-sm text-zinc-500">No points activity yet.</div>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table class="table">
+                <thead><tr><th>Date</th><th>Activity</th><th>Details</th><th class="num">Points</th></tr></thead>
+                <tbody>
+                    @foreach (var t in Model.Transactions)
+                    {
+                        <tr>
+                            <td class="whitespace-nowrap">@t.CreatedAt.ToLocalTime().ToString("MMM d, yyyy")</td>
+                            <td><span class="badge badge-gray">@t.Type</span></td>
+                            <td>@t.Description</td>
+                            <td class="num font-semibold @(t.Points >= 0 ? "text-emerald-600" : "text-rose-600")">@(t.Points >= 0 ? "+" : "")@t.Points</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

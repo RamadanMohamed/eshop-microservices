@@ -1,0 +1,124 @@
+@model DashboardModel
+@{
+    ViewData["Title"] = "Dashboard";
+    var s = Model.Sales;
+    var maxDay = s.Daily.Count == 0 ? 1 : Math.Max(1, s.Daily.Max(d => d.Revenue));
+    var tiles = new[]
+    {
+        ("Net revenue", "$" + s.NetRevenue.ToString("N2")),
+        ("Paid orders", s.OrdersPaid.ToString("N0")),
+        ("Average order", "$" + s.AverageOrderValue.ToString("N2")),
+        ("Refunds", "$" + s.Refunds.ToString("N2")),
+        ("To ship", Model.OrdersToShip.ToString("N0")),
+        ("Returns to review", Model.PendingReturns.ToString("N0"))
+    };
+}
+
+<div class="page">
+    <partial name="_AdminNav" />
+
+    <form method="get" class="mb-6 flex flex-wrap items-end gap-3">
+        <div><label class="label" for="from">From</label><input id="from" type="date" name="from" class="input" value="@s.From.ToString("yyyy-MM-dd")" /></div>
+        <div><label class="label" for="to">To</label><input id="to" type="date" name="to" class="input" value="@s.To.ToString("yyyy-MM-dd")" /></div>
+        <button class="btn btn-dark" type="submit">Update</button>
+    </form>
+
+    <div class="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+        @foreach (var (label, value) in tiles)
+        {
+            <div class="stat">
+                <p class="stat-label">@label</p>
+                <p class="stat-value text-xl">@value</p>
+            </div>
+        }
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-3">
+        <section class="card lg:col-span-2">
+            <div class="card-header"><h2 class="card-title">Daily revenue</h2></div>
+            <div class="card-body">
+                @if (s.Daily.Count == 0)
+                {
+                    <p class="py-12 text-center text-sm text-zinc-500">No paid orders in this period.</p>
+                }
+                else
+                {
+                    <div class="flex h-48 items-end gap-1" role="img" aria-label="Daily revenue chart">
+                        @foreach (var day in s.Daily)
+                        {
+                            var pct = Math.Max(2, (int)(day.Revenue / maxDay * 100));
+                            <div class="group relative flex h-full flex-1 items-end">
+                                <div class="w-full rounded-t bg-brand-500 transition group-hover:bg-brand-700" style="height:@pct%"></div>
+                                <div class="pointer-events-none absolute bottom-full left-1/2 mb-2 hidden -translate-x-1/2 rounded-md bg-zinc-900 px-2 py-1 text-xs whitespace-nowrap text-white group-hover:block">
+                                    @day.Day: $@day.Revenue.ToString("N2") (@day.Orders orders)
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="mt-2 flex justify-between text-xs text-zinc-500"><span>@s.Daily.First().Day</span><span>@s.Daily.Last().Day</span></div>
+                }
+            </div>
+        </section>
+
+        <section class="card">
+            <div class="card-header"><h2 class="card-title">Breakdown</h2></div>
+            <dl class="divide-y divide-zinc-100 text-sm">
+                @foreach (var (label, value) in new[]
+                {
+                    ("Gross revenue", "$" + s.GrossRevenue.ToString("N2")),
+                    ("Coupon discounts", "$" + s.CouponDiscounts.ToString("N2")),
+                    ("Loyalty discounts", "$" + s.LoyaltyDiscounts.ToString("N2")),
+                    ("Shipping collected", "$" + s.ShippingCollected.ToString("N2")),
+                    ("Tax collected", "$" + s.TaxCollected.ToString("N2")),
+                    ("Cancelled orders", s.OrdersCancelled.ToString()),
+                    ("Returns completed", $"{s.ReturnsCompleted} / {s.ReturnsRequested}")
+                })
+                {
+                    <div class="flex justify-between px-5 py-3 sm:px-6"><dt class="text-zinc-500">@label</dt><dd class="font-medium tabular-nums">@value</dd></div>
+                }
+            </dl>
+        </section>
+    </div>
+
+    <div class="mt-6 grid gap-6 lg:grid-cols-4">
+        <section class="card overflow-hidden lg:col-span-2">
+            <div class="card-header"><h2 class="card-title">Top products</h2></div>
+            <div class="overflow-x-auto">
+                <table class="table table-compact">
+                    <thead><tr><th>Product</th><th class="num">Units</th><th class="num">Revenue</th><th class="num">Return rate</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in Model.TopProducts)
+                        {
+                            <tr><td class="font-medium text-zinc-900">@p.ProductName</td><td class="num">@p.UnitsSold</td><td class="num">$@p.Revenue.ToString("N2")</td><td class="num">@p.ReturnRate.ToString("P0")</td></tr>
+                        }
+                        @if (!Model.TopProducts.Any()) { <tr><td colspan="4" class="text-center text-zinc-500">No sales yet.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="card overflow-hidden">
+            <div class="card-header"><h2 class="card-title">Coupon usage</h2></div>
+            <ul class="divide-y divide-zinc-100 text-sm">
+                @foreach (var c in Model.Coupons)
+                {
+                    <li class="flex items-center justify-between gap-2 px-5 py-3">
+                        <span class="badge badge-brand">@c.CouponCode</span>
+                        <span class="text-zinc-500">@c.Orders orders</span>
+                        <span class="font-medium tabular-nums">-$@c.TotalDiscount.ToString("N2")</span>
+                    </li>
+                }
+                @if (!Model.Coupons.Any()) { <li class="px-5 py-3 text-zinc-500">No coupons used.</li> }
+            </ul>
+        </section>
+        <section class="card overflow-hidden border-amber-200">
+            <div class="card-header bg-amber-50"><h2 class="card-title flex items-center gap-2 text-amber-900"><icon name="warning" class="size-5" /> Low stock</h2></div>
+            <ul class="divide-y divide-zinc-100 text-sm">
+                @foreach (var item in Model.LowStock)
+                {
+                    <li class="flex justify-between px-5 py-3"><span>@item.ProductName</span><span class="font-semibold text-amber-700 tabular-nums">@item.Available</span></li>
+                }
+                @if (!Model.LowStock.Any()) { <li class="px-5 py-3 text-zinc-500">All stock levels OK.</li> }
+            </ul>
+        </section>
+    </div>
+</div>

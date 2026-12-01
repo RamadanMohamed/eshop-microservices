@@ -1,0 +1,75 @@
+@model PaginatedResult<ReturnRequestModel>
+@{
+    ViewData["Title"] = "Returns";
+    var status = ViewBag.Status as ReturnStatus?;
+
+    string Badge(ReturnStatus st) => st switch
+    {
+        ReturnStatus.Approved => "badge-brand",
+        ReturnStatus.Completed => "badge-green",
+        ReturnStatus.Rejected => "badge-red",
+        _ => "badge-gray"
+    };
+    string Pill(bool active) => active ? "bg-zinc-900 text-white" : "bg-white text-zinc-600 ring-1 ring-zinc-200 ring-inset hover:bg-zinc-50";
+}
+
+<div class="page max-w-[96rem]">
+    <partial name="_AdminNav" />
+
+    <div class="mb-6 flex flex-wrap gap-2">
+        <a class="rounded-full px-3.5 py-1.5 text-sm font-medium @Pill(status is null)" asp-action="Index" asp-route-status="">All</a>
+        @foreach (var st in Enum.GetValues<ReturnStatus>())
+        {
+            <a class="rounded-full px-3.5 py-1.5 text-sm font-medium @Pill(st == status)" asp-action="Index" asp-route-status="@st">@st</a>
+        }
+    </div>
+
+    <div class="table-wrap">
+        <table class="table">
+            <thead><tr><th>Requested</th><th>Order</th><th>Items</th><th>Reason</th><th>Status</th><th class="num">Refund</th><th>Actions</th></tr></thead>
+            <tbody>
+                @foreach (var r in Model.Data)
+                {
+                    <tr>
+                        <td class="whitespace-nowrap">@r.RequestedAt.ToLocalTime().ToString("MMM d, h:mm tt")</td>
+                        <td><span class="font-mono text-xs font-semibold">#@r.OrderId.ToString()[..8].ToUpperInvariant()</span></td>
+                        <td>@r.Items.Sum(i => i.Quantity)</td>
+                        <td class="max-w-xs">@r.Reason</td>
+                        <td>
+                            <span class="badge @Badge(r.Status)">@r.Status</span>
+                            @if (!string.IsNullOrEmpty(r.RejectionReason)) { <p class="mt-1 text-xs text-zinc-500">@r.RejectionReason</p> }
+                        </td>
+                        <td class="num font-medium">$@r.RefundAmount.ToString("N2")</td>
+                        <td>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                @if (r.Status == ReturnStatus.Requested)
+                                {
+                                    <form asp-action="Approve" method="post">
+                                        <input type="hidden" name="returnId" value="@r.Id" />
+                                        <button class="btn btn-success btn-sm" type="submit">Approve</button>
+                                    </form>
+                                }
+                                @if (r.Status == ReturnStatus.Approved)
+                                {
+                                    <form asp-action="Complete" method="post" data-confirm="Items received? This refunds the customer.">
+                                        <input type="hidden" name="returnId" value="@r.Id" />
+                                        <button class="btn btn-primary btn-sm" type="submit">Received → refund</button>
+                                    </form>
+                                }
+                                @if (r.Status is ReturnStatus.Requested or ReturnStatus.Approved)
+                                {
+                                    <form asp-action="Reject" method="post" class="flex gap-1.5">
+                                        <input type="hidden" name="returnId" value="@r.Id" />
+                                        <input name="reason" class="input input-sm w-36" placeholder="Reason" required aria-label="Rejection reason" />
+                                        <button class="btn btn-danger-outline btn-sm" type="submit">Reject</button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+                @if (!Model.Data.Any()) { <tr><td colspan="7" class="py-10 text-center text-zinc-500">No returns.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

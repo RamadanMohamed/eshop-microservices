@@ -1,0 +1,17 @@
+@model double
+@{
+    var rating = Math.Clamp(Model, 0, 5);
+}
+<span class="inline-flex items-center" role="img" aria-label="@rating.ToString("0.0") out of 5 stars" title="@rating.ToString("0.0") out of 5">
+    @for (var i = 0; i < 5; i++)
+    {
+        // Each star is a grey star with a gold one on top, clipped to the filled fraction
+        var fill = Math.Clamp(rating - i, 0, 1) * 100;
+        <span class="relative inline-block size-4">
+            <icon name="star" solid="true" class="absolute inset-0 size-4 text-zinc-200" />
+            <span class="absolute inset-0 overflow-hidden" style="width:@fill.ToString("0")%">
+                <icon name="star" solid="true" class="size-4 text-amber-400" />
+            </span>
+        </span>
+    }
+</span>

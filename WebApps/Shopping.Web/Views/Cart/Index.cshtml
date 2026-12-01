@@ -1,0 +1,91 @@
+@model ShoppingCartModel
+@{
+    ViewData["Title"] = "Cart";
+    var count = Model.Items.Sum(i => i.Quantity);
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">Cart</span>
+    </nav>
+
+    <h1 class="page-title">Shopping cart</h1>
+
+    @if (TempData["CartError"] is string cartError)
+    {
+        <div class="alert alert-danger mt-6"><icon name="warning" class="size-5" /> @cartError</div>
+    }
+
+    @if (!Model.Items.Any())
+    {
+        <div class="mt-8 rounded-3xl border border-dashed border-zinc-300 bg-white px-6 py-20 text-center">
+            <icon name="cart" class="mx-auto size-12 text-zinc-300" />
+            <h2 class="mt-4 text-lg font-semibold">Your cart is empty</h2>
+            <p class="mt-1 text-sm text-zinc-500">Find something you love and it will show up here.</p>
+            <a asp-controller="Product" asp-action="Index" class="btn btn-primary mt-6">Browse products</a>
+        </div>
+    }
+    else
+    {
+        <div class="mt-8 grid gap-10 lg:grid-cols-[1fr_24rem] lg:items-start">
+            <ul class="divide-y divide-zinc-200 rounded-2xl border border-zinc-200 bg-white" role="list">
+                @foreach (var item in Model.Items)
+                {
+                    <li class="flex gap-4 p-4 sm:gap-6 sm:p-6">
+                        <a asp-controller="Product" asp-action="Detail" asp-route-productId="@item.ProductId"
+                           class="grid size-20 shrink-0 place-items-center rounded-xl bg-zinc-100 text-zinc-400 sm:size-24" aria-label="@item.ProductName">
+                            <icon name="box" class="size-8" />
+                        </a>
+                        <div class="flex flex-1 flex-col gap-3 sm:flex-row sm:justify-between">
+                            <div>
+                                <h3 class="text-sm font-semibold sm:text-base">
+                                    <a asp-controller="Product" asp-action="Detail" asp-route-productId="@item.ProductId" class="hover:text-brand-600">@item.ProductName</a>
+                                </h3>
+                                <p class="mt-1 text-sm text-zinc-500">@item.Color</p>
+                                <p class="mt-1 text-sm text-zinc-500">
+                                    $@item.UnitPrice.ToString("0.00") each
+                                    @if (item.Discount > 0) { <span class="ml-1 text-emerald-600">($@item.Discount.ToString("0.00") off)</span> }
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-4 sm:flex-col sm:items-end sm:justify-between">
+                                <p class="font-semibold tabular-nums sm:order-first">$@((item.UnitPrice * item.Quantity).ToString("0.00"))</p>
+                                <div class="flex items-center gap-2">
+                                    <form asp-controller="Cart" asp-action="UpdateQuantity" method="post" class="flex items-center gap-1">
+                                        <input type="hidden" name="productId" value="@item.ProductId" />
+                                        <input type="hidden" name="color" value="@item.Color" />
+                                        <label for="qty-@item.ProductId-@item.Color" class="sr-only">Quantity</label>
+                                        <input id="qty-@item.ProductId-@item.Color" class="input input-sm w-16 text-center" type="number" name="quantity" min="0" max="100" value="@item.Quantity" />
+                                        <button type="submit" class="btn btn-ghost btn-sm">Update</button>
+                                    </form>
+                                    <form asp-controller="Cart" asp-action="RemoveFromCart" method="post">
+                                        <input type="hidden" name="productId" value="@item.ProductId" />
+                                        <button type="submit" class="btn btn-ghost btn-icon text-zinc-400 hover:text-rose-600" aria-label="Remove @item.ProductName"><icon name="trash" class="size-5" /></button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </li>
+                }
+            </ul>
+
+            <aside class="card card-body lg:sticky lg:top-24">
+                <h2 class="section-title">Order summary</h2>
+                <dl class="mt-6 space-y-3 text-sm">
+                    <div class="flex justify-between"><dt class="text-zinc-500">Subtotal (@count item@(count == 1 ? "" : "s"))</dt><dd class="tabular-nums">$@Model.SubTotal.ToString("0.00")</dd></div>
+                    @if (!string.IsNullOrEmpty(Model.CouponCode))
+                    {
+                        <div class="flex justify-between text-emerald-700"><dt>Coupon <span class="badge badge-green ml-1">@Model.CouponCode</span></dt><dd class="tabular-nums">-$@Model.CouponDiscount.ToString("0.00")</dd></div>
+                    }
+                    <div class="flex justify-between"><dt class="text-zinc-500">Shipping &amp; tax</dt><dd class="text-zinc-500">At checkout</dd></div>
+                    <div class="flex justify-between border-t border-zinc-200 pt-4 text-base font-semibold"><dt>Total</dt><dd class="tabular-nums">$@Model.TotalPrice.ToString("0.00")</dd></div>
+                </dl>
+                <div class="mt-6">
+                    <partial name="_CouponForm" model="@Model" view-data='new ViewDataDictionary(ViewData) { { "ReturnTo", "Cart" } }' />
+                </div>
+                <a asp-controller="Checkout" asp-action="Index" class="btn btn-primary btn-lg btn-block mt-6"><icon name="lock" class="size-5" /> Checkout</a>
+                <a asp-controller="Product" asp-action="Index" class="btn btn-ghost btn-block mt-2">Continue shopping</a>
+            </aside>
+        </div>
+    }
+</div>

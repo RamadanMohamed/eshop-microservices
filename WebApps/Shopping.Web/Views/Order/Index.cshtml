@@ -1,0 +1,100 @@
+@model IEnumerable<OrderModel>
+@{
+    ViewData["Title"] = "Orders";
+    var orders = Model?.ToList() ?? new();
+
+    string Badge(OrderStatus status) => status switch
+    {
+        OrderStatus.Pending => "badge-gray",
+        OrderStatus.Paid => "badge-brand",
+        OrderStatus.Shipped => "badge-blue",
+        OrderStatus.Completed => "badge-green",
+        OrderStatus.Cancelled => "badge-red",
+        OrderStatus.PartiallyReturned or OrderStatus.Returned => "badge-yellow",
+        _ => "badge-gray"
+    };
+
+    string Label(OrderStatus status) => status switch
+    {
+        OrderStatus.Pending => "Processing",
+        OrderStatus.Paid => "Paid – awaiting shipment",
+        OrderStatus.Completed => "Delivered",
+        OrderStatus.PartiallyReturned => "Partially returned",
+        _ => status.ToString()
+    };
+}
+
+<div class="page">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a asp-controller="Home" asp-action="Index">Home</a>
+        <span aria-current="page">Orders</span>
+    </nav>
+
+    <div class="mb-8">
+        <h1 class="page-title">Your orders</h1>
+        <p class="page-subtitle">Track deliveries, cancel before shipping, or return delivered items.</p>
+    </div>
+
+    @if (TempData["OrderMessage"] is string message) { <div class="alert alert-success"><icon name="check-circle" class="size-5" /> @message</div> }
+    @if (TempData["OrderError"] is string error) { <div class="alert alert-danger"><icon name="warning" class="size-5" /> @error</div> }
+
+    @if (orders.Count == 0)
+    {
+        <div class="rounded-3xl border border-dashed border-zinc-300 bg-white px-6 py-20 text-center">
+            <icon name="box" class="mx-auto size-12 text-zinc-300" />
+            <h2 class="mt-4 text-lg font-semibold">No orders yet</h2>
+            <p class="mt-1 text-sm text-zinc-500">When you place an order it will appear here.</p>
+            <a asp-controller="Product" asp-action="Index" class="btn btn-primary mt-6">Start shopping</a>
+        </div>
+    }
+
+    <div class="space-y-4">
+        @foreach (var order in orders)
+        {
+            var number = order.Id.ToString()[..8].ToUpperInvariant();
+            <article class="card overflow-hidden">
+                <div class="flex flex-wrap items-center gap-x-8 gap-y-3 border-b border-zinc-200 bg-zinc-50 px-5 py-4 text-sm sm:px-6">
+                    <div><p class="text-xs text-zinc-500">Order</p><p class="font-semibold">#@number</p></div>
+                    <div><p class="text-xs text-zinc-500">Placed</p><p class="font-medium">@(order.CreatedAt?.ToLocalTime().ToString("MMM d, yyyy") ?? "-")</p></div>
+                    <div><p class="text-xs text-zinc-500">Total</p><p class="font-semibold tabular-nums">$@order.TotalPrice.ToString("0.00")</p></div>
+                    <div class="ml-auto"><span class="badge @Badge(order.Status)">@Label(order.Status)</span></div>
+                </div>
+                <div class="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                    <div class="space-y-1 text-sm text-zinc-600">
+                        <p>@order.OrderItems.Sum(i => i.Quantity) item(s) to <span class="font-medium text-zinc-900">@order.ShippingAddress.FirstName @order.ShippingAddress.LastName</span>, @order.ShippingAddress.AddressLine</p>
+                        @if (!string.IsNullOrEmpty(order.TrackingNumber))
+                        {
+                            <p class="flex items-center gap-1.5"><icon name="truck" class="size-4 text-zinc-400" /> @order.Carrier · @order.TrackingNumber</p>
+                        }
+                        @if (order.Status == OrderStatus.Cancelled && !string.IsNullOrEmpty(order.CancellationReason))
+                        {
+                            <p class="text-rose-600">@order.CancellationReason</p>
+                        }
+                        @if (order.CouponDiscount > 0)
+                        {
+                            <p class="text-emerald-700">Coupon @order.CouponCode: -$@order.CouponDiscount.ToString("0.00")</p>
+                        }
+                        @if (order.LoyaltyDiscount > 0)
+                        {
+                            <p class="text-emerald-700">@order.LoyaltyPointsToRedeem points: -$@order.LoyaltyDiscount.ToString("0.00")</p>
+                        }
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <a class="btn btn-secondary btn-sm" asp-controller="Order" asp-action="Detail" asp-route-id="@order.Id">View details</a>
+                        @if (order.CanReturn)
+                        {
+                            <a class="btn btn-secondary btn-sm" asp-controller="Return" asp-action="Create" asp-route-orderId="@order.Id">Return items</a>
+                        }
+                        @if (order.CanCancel)
+                        {
+                            <form asp-controller="Order" asp-action="Cancel" method="post" data-confirm="Cancel this order? You will be refunded.">
+                                <input type="hidden" name="orderId" value="@order.Id" />
+                                <button type="submit" class="btn btn-danger-outline btn-sm">Cancel</button>
+                            </form>
+                        }
+                    </div>
+                </div>
+            </article>
+        }
+    </div>
+</div>

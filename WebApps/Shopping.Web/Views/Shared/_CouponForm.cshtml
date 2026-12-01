@@ -1,0 +1,38 @@
+@model ShoppingCartModel
+@{
+    var returnTo = ViewData["ReturnTo"] as string ?? "Cart";
+}
+
+<div class="rounded-xl border border-dashed border-zinc-300 bg-zinc-50 p-4">
+    @if (TempData["CouponError"] is string couponError)
+    {
+        <p class="mb-3 text-sm text-rose-600">@couponError</p>
+    }
+    @if (TempData["CouponMessage"] is string couponMessage)
+    {
+        <p class="mb-3 text-sm text-emerald-700">@couponMessage</p>
+    }
+
+    @if (string.IsNullOrEmpty(Model.CouponCode))
+    {
+        <form asp-controller="Cart" asp-action="ApplyCoupon" method="post">
+            <input type="hidden" name="returnTo" value="@returnTo" />
+            <label for="coupon-code" class="label flex items-center gap-1.5"><icon name="tag" class="size-4 text-zinc-400" /> Coupon code</label>
+            <div class="flex gap-2">
+                <input id="coupon-code" type="text" name="code" class="input uppercase placeholder:normal-case" placeholder="e.g. WELCOME10" maxlength="50" autocomplete="off" />
+                <button type="submit" class="btn btn-secondary">Apply</button>
+            </div>
+        </form>
+    }
+    else
+    {
+        <form asp-controller="Cart" asp-action="RemoveCoupon" method="post" class="flex items-center justify-between gap-3">
+            <input type="hidden" name="returnTo" value="@returnTo" />
+            <span class="flex items-center gap-2 text-sm">
+                <icon name="tag" class="size-4 text-emerald-600" />
+                <span><span class="font-semibold">@Model.CouponCode</span> saves you $@Model.CouponDiscount.ToString("0.00")</span>
+            </span>
+            <button type="submit" class="btn btn-ghost btn-sm text-rose-600">Remove</button>
+        </form>
+    }
+</div>
